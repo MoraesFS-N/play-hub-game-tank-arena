@@ -1,5 +1,5 @@
 import { isGameManifest } from '@play-hub/game-sdk';
-import { Sim } from './sim';
+import { names, reloadSeconds, Sim } from './sim';
 import { scene } from './scene';
 import './style.css';
 
@@ -24,8 +24,41 @@ async function boot() {
     previous = 0,
     acc = 0;
   const pointers = new Map<number, { move: boolean; x: number; y: number; pad: HTMLElement }>();
+  const board = document.querySelector('details')!,
+    bar = document.querySelector('progress')!;
+  board.open = innerWidth >= 850;
+  const timer = el('#timer'),
+    armor = el('#armor'),
+    points = el('#points');
+  let previousScores = '';
+  function updateHud() {
+    const signature = sim.tanks.map((t) => t.kills + '/' + t.deaths).join(',');
+    if (previousScores !== signature) {
+      previousScores = signature;
+      const rows = [...sim.tanks]
+        .sort((a, b) => b.kills - a.kills)
+        .map((t) => {
+          const row = document.createElement('tr');
+          if (t === me) row.className = 'mine';
+          const rank = 1 + sim.tanks.filter((o) => o.kills > t.kills).length;
+          for (const value of [rank, names[t.id], t.kills, t.deaths])
+            row.insertCell().textContent = String(value);
+          return row;
+        });
+      el('tbody').replaceChildren(...rows);
+      points.textContent = me.kills + ' / 10';
+    }
+    const tenths = Math.ceil(me.cooldown * 10 - 1e-8);
+    timer.textContent =
+      me.hp === 0 ? 'Inativo' : tenths > 0 ? (tenths / 10).toFixed(1).replace('.', ',') + ' s' : 'Pronto';
+    bar.value = me.hp === 0 ? 0 : 1 - me.cooldown / reloadSeconds;
+    bar.classList.toggle('loading', bar.value < 0.99999);
+    armor.textContent = me.hp + '%';
+  }
+  let pointer: { x: number; y: number } | undefined;
   let trigger = false;
   function clear() {
+    pointer = undefined;
     keys.clear();
     trigger = false;
     input.dx = input.dz = 0;
@@ -48,6 +81,7 @@ async function boot() {
     }
     active = true;
     begun = true;
+    board.hidden = el('#hud').hidden = false;
     panel.hidden = true;
     previous = performance.now();
   };
@@ -79,7 +113,7 @@ async function boot() {
     if (!active || e.button !== 0) return;
     c.setPointerCapture(e.pointerId);
     if (e.pointerType === 'mouse') {
-      input.aim = view.aim(e.clientX, e.clientY);
+      pointer = { x: e.clientX, y: e.clientY };
       input.fire = true;
       trigger = count <= 0;
       return;
@@ -94,7 +128,7 @@ async function boot() {
   c.onpointermove = (e) => {
     if (!active) return;
     if (e.pointerType === 'mouse') {
-      input.aim = view.aim(e.clientX, e.clientY);
+      pointer = { x: e.clientX, y: e.clientY };
       return;
     }
     const p = pointers.get(e.pointerId);
@@ -109,6 +143,7 @@ async function boot() {
       input.dx = x * k;
       input.dz = z * k;
     } else {
+      pointer = undefined;
       input.fire = r > 9;
       if (input.fire) input.aim = Math.atan2(x, z);
     }
@@ -135,6 +170,8 @@ async function boot() {
       const dx = axis('KeyD', 'ArrowRight') - axis('KeyA', 'ArrowLeft'),
         dz = axis('KeyS', 'ArrowDown') - axis('KeyW', 'ArrowUp');
       while (acc >= 1 / 60 && !sim.done) {
+        view.beforeStep();
+        if (pointer) input.aim = view.aim(pointer.x, pointer.y);
         sim.step(1 / 60, {
           dx: dx || input.dx,
           dz: dz || input.dz,
@@ -146,18 +183,12 @@ async function boot() {
         acc -= 1 / 60;
       }
     }
-    view.render(dt);
+    view.render(dt, acc * 60);
     const time = Math.ceil(sim.remaining),
       rank = 1 + sim.tanks.filter((t) => t.kills > me.kills).length;
     el('#score').textContent =
       Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0') + '   •   ' + rank + 'º de 6';
-    el('#hud').textContent =
-      'Blindagem ' +
-      Math.max(0, me.hp) +
-      '%　 /　 ' +
-      me.kills +
-      ' abates　 /　 ' +
-      (me.cooldown > 0 ? me.cooldown.toFixed(1) + ' s' : 'Pronto');
+    updateHud();
     el('output').textContent =
       count > 0 ? String(Math.ceil(count)) : me.respawn > 0 ? 'Retorno em ' + Math.ceil(me.respawn) : '';
     if (sim.done) {

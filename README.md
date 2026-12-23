@@ -7,3 +7,5 @@ Com Node 22.13+ e Git, inicialize o SDK com `git submodule update --init`, rode 
 WASD ou setas dirigem, mouse aponta, clique ou espaço dispara e P pausa. Na tela de toque, arraste à esquerda para dirigir e à direita para mirar e atirar. Tela cheia depende do navegador. Modelos e terreno são gerados no código com Three.js.
 
 Execute `npm run lint`, `npm run format:check`, `npm test` e `npm run build`. O workflow de build na main precisa do secret SDK_READ_TOKEN de leitura do SDK.
+
+O placar pode ser recolhido. Um abate vale um ponto e empates compartilham a posição. A barra marca os 1,5 s de recarga. Os tanques aceleram e freiam progressivamente, com velocidade máxima de 8 unidades/s para o jogador e 6 para bots.

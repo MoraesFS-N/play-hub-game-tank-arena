@@ -168,3 +168,110 @@ output {
     width: 40px;
   }
 }
+#hud[hidden] {
+  display: none;
+}
+#hud,
+#board {
+  font-variant-numeric: tabular-nums;
+  border-radius: 6px;
+}
+#hud {
+  align-items: flex-start;
+  gap: 16px;
+}
+#hud div {
+  display: grid;
+  gap: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-size: 10px;
+  color: #cad4bf;
+  min-width: 60px;
+}
+#hud b {
+  font-size: 15px;
+  color: white;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#hud #points,
+.mine {
+  color: #dfed79;
+}
+#board {
+  position: fixed;
+  right: 14px;
+  top: 12px;
+  z-index: 2;
+  background: #101610e8;
+  font-size: 13px;
+  box-shadow: 0 4px 20px #0004;
+}
+summary {
+  cursor: pointer;
+  padding: 9px 14px;
+  color: #dfed79;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+table {
+  border-collapse: collapse;
+}
+th,
+td {
+  text-align: right;
+  padding: 5px 10px;
+  border-top: 1px solid #ffffff17;
+}
+th {
+  font-size: 10px;
+  color: #cad4bf;
+  text-transform: uppercase;
+}
+td:nth-child(2),
+th:nth-child(2) {
+  text-align: left;
+}
+.mine {
+  background: #dfed791b;
+}
+progress {
+  width: 120px;
+  height: 5px;
+  appearance: none;
+  border: 0;
+  background: #51564c;
+}
+progress::-webkit-progress-bar {
+  background: #51564c;
+}
+progress::-webkit-progress-value {
+  background: var(--fill, #dfed79);
+}
+progress::-moz-progress-bar {
+  background: var(--fill, #dfed79);
+}
+progress.loading {
+  --fill: #ffb762;
+}
+@media (max-width: 849px) {
+  #board {
+    top: 62px;
+    right: 8px;
+  }
+  #board[open] {
+    top: 62px;
+  }
+  progress {
+    width: 84px;
+  }
+  #hud {
+    gap: 10px;
+  }
+  th,
+  td {
+    padding: 3px 8px;
+  }
+}

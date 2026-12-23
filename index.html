@@ -11,7 +11,27 @@
       <strong>TANK <em>ARENA</em></strong
       ><b id="score"></b><button id="full">⛶ Tela cheia</button>
     </aside>
-    <section id="hud"></section>
+    <details id="board" hidden>
+      <summary>Placar</summary>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Piloto</th>
+            <th>Pts</th>
+            <th>Mortes</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </details>
+    <section id="hud" hidden>
+      <div>Blindagem<b id="armor"></b></div>
+      <div>
+        Recarga<b id="timer"></b><progress max="1" value="1" aria-label="Recarga do canhão"></progress>
+      </div>
+      <div>Pontos<b id="points"></b></div>
+    </section>
     <output></output>
     <main>
       <small>SERRARIA / TREINO LOCAL</small>

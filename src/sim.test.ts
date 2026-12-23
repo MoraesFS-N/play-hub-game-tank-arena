@@ -34,7 +34,7 @@ describe('offline arena simulation', () => {
     sim.step(1, { ...idle, dz: 1 });
     expect(player.z).toBeLessThanOrEqual(-7.4);
     expect(player.z).toBeGreaterThan(-7.65);
-    sim.step(4, { ...idle, dx: 1 });
+    sim.step(6, { ...idle, dx: 1 });
     expect(player.x).toBeGreaterThan(38.3);
     expect(player.x).toBeLessThanOrEqual(38.6);
   });
@@ -93,4 +93,19 @@ describe('offline arena simulation', () => {
     sim.step(45, idle);
     expect(sim.tanks.slice(1).filter((tank) => tank.kills > 0).length).toBeGreaterThan(0);
   });
+});
+
+it('accelerates gradually, takes the short turn, brakes and stops without drift', () => {
+  const { sim, player, target } = duel();
+  Object.assign(target, { hp: 0, respawn: 500 });
+  Object.assign(player, { yaw: Math.PI - 0.05, x: 0, z: 15 });
+  sim.step(1 / 60, { ...idle, dx: -0.1, dz: -1 });
+  expect(player.yaw).toBeGreaterThan(Math.PI - 0.05);
+  expect(Math.hypot(player.vx, player.vz)).toBeLessThan(1);
+  sim.step(0.5, { ...idle, dx: 1, dz: 1 });
+  expect(Math.hypot(player.vx, player.vz)).toBeCloseTo(8);
+  sim.step(0.2, idle);
+  const stopped = [player.x, player.z];
+  sim.step(1, { ...idle, dx: 0.09 });
+  expect([player.x, player.z]).toEqual(stopped);
 });

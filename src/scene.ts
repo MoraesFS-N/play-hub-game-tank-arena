@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { walls, type Sim } from './sim';
+import { names, walls, type Sim } from './sim';
 
 function terrain() {
   const c = document.createElement('canvas');
@@ -126,7 +126,7 @@ export function scene(sim: Sim) {
     world.add(group);
     const label = document.createElement('div');
     label.className = 'label';
-    label.textContent = ['VOCÊ', 'Lobo', 'Cobra', 'Falcão', 'Urso', 'Corvo'][id];
+    label.textContent = names[id];
     document.body.append(label);
     return { group, hull, turret, label, ring };
   });
@@ -167,15 +167,29 @@ export function scene(sim: Sim) {
       me = sim.tanks[0];
     return pos ? Math.atan2(pos.x - me.x, pos.z - me.z) : me.aim;
   }
-  function render(dt: number) {
-    const me = sim.tanks[0],
+  const last = sim.tanks.map((t) => ({ ...t }));
+  function beforeStep() {
+    sim.tanks.forEach((t, i) => Object.assign(last[i], t));
+  }
+  function render(dt: number, alpha = 1) {
+    const poses = sim.tanks.map((t, i) => {
+      const from = last[i];
+      if (from.hp === 0 || t.hp === 0) return t;
+      return {
+        ...t,
+        x: T.MathUtils.lerp(from.x, t.x, alpha),
+        z: T.MathUtils.lerp(from.z, t.z, alpha),
+        yaw: T.MathUtils.lerp(from.yaw, t.yaw, alpha),
+      };
+    });
+    const me = poses[0],
       x = T.MathUtils.clamp(me.x, -31, 31),
       z = T.MathUtils.clamp(me.z, -31, 31);
     const scale = Math.max(1, Math.min(1.65, 1 / camera.aspect));
     camera.position.set(x, 29 * scale, z + 21 * scale);
     camera.lookAt(x, 0, z);
     camera.updateMatrixWorld();
-    sim.tanks.forEach((t, i) => {
+    poses.forEach((t, i) => {
       const { group, hull, turret, label, ring } = tanks[i];
       group.position.set(t.x, 0, t.z);
       group.visible = t.respawn <= 0;
@@ -203,5 +217,5 @@ export function scene(sim: Sim) {
     }
     renderer.render(world, camera);
   }
-  return { render, effects, aim, canvas };
+  return { beforeStep, render, effects, aim, canvas };
 }

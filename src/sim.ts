@@ -1,4 +1,8 @@
+export const reloadSeconds = 1.5;
+export const names = ['Você', 'Lobo', 'Cobra', 'Falcão', 'Urso', 'Corvo'];
 export interface Tank {
+  vx: number;
+  vz: number;
   id: number;
   x: number;
   z: number;
@@ -88,7 +92,21 @@ function canSee(x: number, z: number, target: Tank): boolean {
 export class Sim {
   readonly tanks: Tank[] = spawns.map(({ x, z }, id) => {
     const yaw = Math.atan2(-x, -z);
-    return { id, x, z, yaw, aim: yaw, hp: 100, kills: 0, deaths: 0, respawn: 0, shield: 2, cooldown: 0 };
+    return {
+      id,
+      x,
+      z,
+      vx: 0,
+      vz: 0,
+      yaw,
+      aim: yaw,
+      hp: 100,
+      kills: 0,
+      deaths: 0,
+      respawn: 0,
+      shield: 2,
+      cooldown: 0,
+    };
   });
   shots: Shot[] = [];
   readonly events: SimEvent[] = [];
@@ -123,17 +141,27 @@ export class Sim {
     const { dx, dz, aim, fire } = tank.id === 0 ? input : this.botInput(tank);
     if (Number.isFinite(aim)) tank.aim = aim;
     const length = Math.hypot(dx, dz);
-    if (Number.isFinite(length) && length > 0) {
-      const speed = tank.id === 0 ? 12 : 9;
-      tank.yaw = Math.atan2(dx, dz);
-      const x = tank.x + (dx / Math.max(1, length)) * speed * dt;
-      const z = tank.z + (dz / Math.max(1, length)) * speed * dt;
-      if (this.canMove(tank, x, tank.z)) tank.x = x;
-      if (this.canMove(tank, tank.x, z)) tank.z = z;
+    const moving = Number.isFinite(length) && length > 0.12;
+    const speed = moving ? (tank.id === 0 ? 8 : 6) / Math.max(1, length) : 0;
+    const changeX = (moving ? dx * speed : 0) - tank.vx,
+      changeZ = (moving ? dz * speed : 0) - tank.vz;
+    const blend = Math.min(1, ((moving ? 34 : 55) * dt) / Math.max(0.001, Math.hypot(changeX, changeZ)));
+    tank.vx += changeX * blend;
+    tank.vz += changeZ * blend;
+    if (moving) {
+      const delta = Math.atan2(dx, dz) - tank.yaw;
+      const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
+      tank.yaw += Math.max(-7 * dt, Math.min(turn, 7 * dt));
     }
+    const x = tank.x + tank.vx * dt,
+      z = tank.z + tank.vz * dt;
+    if (this.canMove(tank, x, tank.z)) tank.x = x;
+    else tank.vx = 0;
+    if (this.canMove(tank, tank.x, z)) tank.z = z;
+    else tank.vz = 0;
     if (fire && tank.cooldown < 1e-8) {
       this.shots.push({ x: tank.x, z: tank.z, aim: tank.aim, owner: tank });
-      tank.cooldown = 1.5;
+      tank.cooldown = reloadSeconds;
       tank.shield = 0;
       this.events.push({ x: tank.x, z: tank.z, type: 'fire' });
     }
@@ -216,7 +244,7 @@ export class Sim {
     }
     if (bestScore === -Infinity) return;
     const yaw = Math.atan2(-best.x, -best.z);
-    Object.assign(tank, best, { hp: 100, respawn: 0, shield: 2, cooldown: 0, yaw, aim: yaw });
+    Object.assign(tank, best, { vx: 0, vz: 0, hp: 100, respawn: 0, shield: 2, cooldown: 0, yaw, aim: yaw });
   }
 
   private updateShots(dt: number): void {
