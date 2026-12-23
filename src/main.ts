@@ -1,3 +1,4 @@
+import { connect } from './bridge';
 import { isGameManifest } from '@play-hub/game-sdk';
 import { names, reloadSeconds, Sim } from './sim';
 import { scene } from './scene';
@@ -9,9 +10,29 @@ const panel = el('main'),
   start = document.querySelector<HTMLButtonElement>('#start')!;
 async function boot() {
   const manifest = await (await fetch('./game.json')).json();
-  if (!isGameManifest(manifest) || manifest.id !== 'tank-arena' || window.parent !== window) {
-    info.textContent = 'Treino disponível apenas em janela independente.';
-    return;
+  if (!isGameManifest(manifest) || manifest.id !== 'tank-arena') throw Error('Manifesto inválido');
+  if (window.parent !== window) {
+    if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+      info.textContent = 'Treino disponível apenas no ambiente local.';
+      return;
+    }
+    el('#full').hidden = true;
+    info.textContent = 'Conectando ao Play Hub…';
+    const ready = await new Promise<boolean>((resolve) => {
+      const dispose = connect(({ playerId }) => {
+        clearTimeout(timeout);
+        resolve(playerId === 'practice');
+      });
+      const timeout = window.setTimeout(() => {
+        dispose();
+        resolve(false);
+      }, 8000);
+      window.addEventListener('pagehide', dispose, { once: true });
+    });
+    if (!ready) {
+      info.textContent = 'Volte ao catálogo e abra o treino novamente.';
+      return;
+    }
   }
   const sim = new Sim(),
     view = scene(sim),
