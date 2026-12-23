@@ -32,11 +32,11 @@ describe('offline arena simulation', () => {
     Object.assign(target, { hp: 0, respawn: 500 });
     Object.assign(player, { x: -5, z: -9 });
     sim.step(1, { ...idle, dz: 1 });
-    expect(player.z).toBeLessThanOrEqual(-7.4);
-    expect(player.z).toBeGreaterThan(-7.65);
+    expect(player.z).toBeLessThanOrEqual(-7.735);
+    expect(player.z).toBeGreaterThan(-7.87);
     sim.step(6, { ...idle, dx: 1 });
-    expect(player.x).toBeGreaterThan(38.3);
-    expect(player.x).toBeLessThanOrEqual(38.6);
+    expect(player.x).toBeGreaterThan(38.18);
+    expect(player.x).toBeLessThanOrEqual(38.325);
   });
 
   it('applies 35 damage, drops the shooter shield, and blocks shots during reload', () => {
@@ -108,4 +108,25 @@ it('accelerates gradually, takes the short turn, brakes and stops without drift'
   const stopped = [player.x, player.z];
   sim.step(1, { ...idle, dx: 0.09 });
   expect([player.x, player.z]).toEqual(stopped);
+});
+
+it('keeps both track corners clear while turning against the central wall', () => {
+  const { sim, player, target } = duel();
+  Object.assign(target, { hp: 0, respawn: 500 });
+  Object.assign(player, { x: -5, z: -7.74, yaw: 0 });
+  for (let i = 0; i < 60; i++) {
+    sim.step(1 / 60, { ...idle, dx: 1, dz: 1 });
+    const reach = 1.33 * Math.abs(Math.sin(player.yaw)) + 1.675 * Math.abs(Math.cos(player.yaw));
+    expect(player.z + reach).toBeLessThanOrEqual(-6.05);
+  }
+  expect(player.yaw).toBeCloseTo(Math.PI / 4);
+  expect(player.x).toBeGreaterThan(-2);
+});
+
+it('keeps the muzzle flash in front of nearby cover', () => {
+  const { sim, player } = duel();
+  Object.assign(player, { x: -15.5, z: 0, yaw: Math.PI / 2 });
+  sim.step(1 / 60, fire);
+  expect(sim.events[0].x).toBeGreaterThan(-15);
+  expect(sim.events[0].x).toBeLessThan(-13);
 });

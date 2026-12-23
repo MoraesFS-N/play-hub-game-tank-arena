@@ -1,3 +1,4 @@
+import { fitHull } from './hull';
 export const reloadSeconds = 1.5;
 export const names = ['Você', 'Lobo', 'Cobra', 'Falcão', 'Urso', 'Corvo'];
 export interface Tank {
@@ -51,9 +52,9 @@ const spawns = [
   { x: -1, z: -32 },
   { x: 26, z: -20 },
   { x: 31, z: 11 },
-  { x: 3, z: 28 },
+  { x: 3, z: 29 },
   { x: -23, z: 21 },
-  { x: -27, z: -17 },
+  { x: -28, z: -17 },
 ];
 
 const radius = 1.4;
@@ -151,7 +152,9 @@ export class Sim {
     if (moving) {
       const delta = Math.atan2(dx, dz) - tank.yaw;
       const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
-      tank.yaw += Math.max(-7 * dt, Math.min(turn, 7 * dt));
+      const yaw = tank.yaw + Math.max(-7 * dt, Math.min(turn, 7 * dt));
+      const pose = fitHull(tank.x, tank.z, yaw, walls);
+      if (this.canMove(tank, pose.x, pose.z, yaw)) Object.assign(tank, pose, { yaw });
     }
     const x = tank.x + tank.vx * dt,
       z = tank.z + tank.vz * dt;
@@ -163,21 +166,16 @@ export class Sim {
       this.shots.push({ x: tank.x, z: tank.z, aim: tank.aim, owner: tank });
       tank.cooldown = reloadSeconds;
       tank.shield = 0;
-      this.events.push({ x: tank.x, z: tank.z, type: 'fire' });
+      const sx = Math.sin(tank.aim),
+        sz = Math.cos(tank.aim);
+      const muzzle = Math.min(3.12, wallDistance(tank.x, tank.z, sx, sz) - 0.08);
+      this.events.push({ x: tank.x + sx * muzzle, z: tank.z + sz * muzzle, type: 'fire' });
     }
   }
 
-  private canMove(tank: Tank, x: number, z: number): boolean {
-    const limit = arenaLimit - radius;
-    if (Math.abs(x) > limit || Math.abs(z) > limit) return false;
-    if (
-      walls.some((wall) => {
-        const dx = Math.max(0, Math.abs(x - wall.x) - wall.w / 2);
-        const dz = Math.max(0, Math.abs(z - wall.z) - wall.d / 2);
-        return dx * dx + dz * dz < radius * radius;
-      })
-    )
-      return false;
+  private canMove(tank: Tank, x: number, z: number, yaw = tank.yaw): boolean {
+    const pose = fitHull(x, z, yaw, walls);
+    if (Math.abs(pose.x - x) > 1e-7 || Math.abs(pose.z - z) > 1e-7) return false;
     return !this.tanks.some(
       (other) =>
         other !== tank && other.hp > 0 && (x - other.x) ** 2 + (z - other.z) ** 2 < (2 * radius) ** 2,
@@ -211,7 +209,8 @@ export class Sim {
       const dx = Math.sin(angle);
       const dz = Math.cos(angle);
       return (
-        this.canMove(tank, tank.x + dx * 2.4, tank.z + dz * 2.4) && wallDistance(tank.x, tank.z, dx, dz) > 2.8
+        this.canMove(tank, tank.x + dx * 2.4, tank.z + dz * 2.4, angle) &&
+        wallDistance(tank.x, tank.z, dx, dz) > 2.8
       );
     });
     const angle = heading + (turn ?? 0) * side;
@@ -228,7 +227,7 @@ export class Sim {
     let best = spawns[tank.id];
     let bestScore = -Infinity;
     for (const spawn of spawns) {
-      if (!this.canMove(tank, spawn.x, spawn.z)) continue;
+      if (!this.canMove(tank, spawn.x, spawn.z, Math.atan2(-spawn.x, -spawn.z))) continue;
       let distance = Infinity;
       let visible = 0;
       for (const other of this.tanks) {
