@@ -1,0 +1,264 @@
+export interface Tank {
+  id: number;
+  x: number;
+  z: number;
+  yaw: number;
+  aim: number;
+  hp: number;
+  kills: number;
+  deaths: number;
+  respawn: number;
+  shield: number;
+  cooldown: number;
+}
+
+interface Input {
+  dx: number;
+  dz: number;
+  aim: number;
+  fire: boolean;
+}
+
+interface Shot {
+  x: number;
+  z: number;
+  aim: number;
+  owner: Tank;
+}
+
+interface SimEvent {
+  x: number;
+  z: number;
+  type: 'hit' | 'fire' | 'death';
+}
+
+export const walls = [
+  { x: -5, z: 0, w: 16, d: 12 },
+  { x: 14, z: 11, w: 9, d: 11 },
+  { x: 14, z: -15, w: 15, d: 7 },
+  { x: -21, z: -13, w: 8, d: 9 },
+  { x: -21, z: 15, w: 11, d: 7 },
+  { x: 1, z: 24, w: 12, d: 5 },
+  { x: 0, z: -27, w: 9, d: 6 },
+  { x: 28, z: 0, w: 5, d: 12 },
+];
+
+const spawns = [
+  { x: -1, z: -32 },
+  { x: 26, z: -20 },
+  { x: 31, z: 11 },
+  { x: 3, z: 28 },
+  { x: -23, z: 21 },
+  { x: -27, z: -17 },
+];
+
+const radius = 1.4;
+const arenaLimit = 40;
+const maxStep = 1 / 60;
+const shotSpeed = 54;
+const botTurns = [0, 0.45, -0.45, 0.9, -0.9, 1.45, -1.45, 2, -2, Math.PI];
+
+function wallDistance(x: number, z: number, dx: number, dz: number): number {
+  let closest = Infinity;
+  for (const wall of walls) {
+    const halfW = wall.w / 2;
+    const halfD = wall.d / 2;
+    const offsetX = wall.x - x;
+    const offsetZ = wall.z - z;
+    if ((dx === 0 && Math.abs(offsetX) >= halfW) || (dz === 0 && Math.abs(offsetZ) >= halfD)) {
+      continue;
+    }
+    const nearX = dx === 0 ? -Infinity : offsetX / dx - halfW / Math.abs(dx);
+    const farX = dx === 0 ? Infinity : offsetX / dx + halfW / Math.abs(dx);
+    const nearZ = dz === 0 ? -Infinity : offsetZ / dz - halfD / Math.abs(dz);
+    const farZ = dz === 0 ? Infinity : offsetZ / dz + halfD / Math.abs(dz);
+    const entry = Math.max(0, nearX, nearZ);
+    if (entry <= Math.min(farX, farZ)) closest = Math.min(closest, entry);
+  }
+  return closest;
+}
+
+function canSee(x: number, z: number, target: Tank): boolean {
+  const dx = target.x - x;
+  const dz = target.z - z;
+  const length = Math.hypot(dx, dz);
+  return length === 0 || wallDistance(x, z, dx / length, dz / length) >= length;
+}
+
+export class Sim {
+  readonly tanks: Tank[] = spawns.map(({ x, z }, id) => {
+    const yaw = Math.atan2(-x, -z);
+    return { id, x, z, yaw, aim: yaw, hp: 100, kills: 0, deaths: 0, respawn: 0, shield: 2, cooldown: 0 };
+  });
+  shots: Shot[] = [];
+  readonly events: SimEvent[] = [];
+  remaining = 300;
+  done = false;
+
+  step(dt: number, input: Input): void {
+    this.events.length = 0;
+    if (this.done || !Number.isFinite(dt) || dt <= 0) return;
+    let advance = Math.min(dt, this.remaining);
+    while (advance > 1e-8 && !this.done) {
+      const delta = Math.min(maxStep, advance);
+      this.remaining = Math.max(0, this.remaining - delta);
+      advance -= delta;
+      for (const tank of this.tanks) this.updateTank(tank, delta, input);
+      this.updateShots(delta);
+    }
+    if (this.remaining < 1e-8) {
+      this.remaining = 0;
+      this.done = true;
+    }
+  }
+
+  private updateTank(tank: Tank, dt: number, input: Input): void {
+    if (tank.hp === 0) {
+      tank.respawn = Math.max(0, tank.respawn - dt);
+      if (tank.respawn < 1e-8) this.respawnTank(tank);
+      return;
+    }
+    tank.shield = Math.max(0, tank.shield - dt);
+    tank.cooldown = Math.max(0, tank.cooldown - dt);
+    const { dx, dz, aim, fire } = tank.id === 0 ? input : this.botInput(tank);
+    if (Number.isFinite(aim)) tank.aim = aim;
+    const length = Math.hypot(dx, dz);
+    if (Number.isFinite(length) && length > 0) {
+      const speed = tank.id === 0 ? 12 : 9;
+      tank.yaw = Math.atan2(dx, dz);
+      const x = tank.x + (dx / Math.max(1, length)) * speed * dt;
+      const z = tank.z + (dz / Math.max(1, length)) * speed * dt;
+      if (this.canMove(tank, x, tank.z)) tank.x = x;
+      if (this.canMove(tank, tank.x, z)) tank.z = z;
+    }
+    if (fire && tank.cooldown < 1e-8) {
+      this.shots.push({ x: tank.x, z: tank.z, aim: tank.aim, owner: tank });
+      tank.cooldown = 1.5;
+      tank.shield = 0;
+      this.events.push({ x: tank.x, z: tank.z, type: 'fire' });
+    }
+  }
+
+  private canMove(tank: Tank, x: number, z: number): boolean {
+    const limit = arenaLimit - radius;
+    if (Math.abs(x) > limit || Math.abs(z) > limit) return false;
+    if (
+      walls.some((wall) => {
+        const dx = Math.max(0, Math.abs(x - wall.x) - wall.w / 2);
+        const dz = Math.max(0, Math.abs(z - wall.z) - wall.d / 2);
+        return dx * dx + dz * dz < radius * radius;
+      })
+    )
+      return false;
+    return !this.tanks.some(
+      (other) =>
+        other !== tank && other.hp > 0 && (x - other.x) ** 2 + (z - other.z) ** 2 < (2 * radius) ** 2,
+    );
+  }
+
+  private botInput(tank: Tank): Input {
+    let closest = Infinity;
+    let target: Tank | undefined;
+    let visible = false;
+    for (const other of this.tanks) {
+      if (other === tank || other.hp <= 0) continue;
+      const clear = canSee(tank.x, tank.z, other);
+      const distance = Math.hypot(other.x - tank.x, other.z - tank.z) + (clear ? 0 : 16);
+      if (distance >= closest) continue;
+      target = other;
+      closest = distance;
+      visible = clear;
+    }
+    if (!target) return { dx: 0, dz: 0, aim: tank.aim, fire: false };
+
+    const bearing = Math.atan2(target.x - tank.x, target.z - tank.z);
+    let heading = bearing;
+    if (visible && closest < 24) {
+      const orbit = Math.floor((300 - this.remaining) / 6 + tank.id) % 2 ? 1 : -1;
+      heading += orbit * (closest < 10 ? 2.1 : 1.35);
+    }
+    const side = tank.id % 2 ? 1 : -1;
+    const turn = botTurns.find((offset) => {
+      const angle = heading + offset * side;
+      const dx = Math.sin(angle);
+      const dz = Math.cos(angle);
+      return (
+        this.canMove(tank, tank.x + dx * 2.4, tank.z + dz * 2.4) && wallDistance(tank.x, tank.z, dx, dz) > 2.8
+      );
+    });
+    const angle = heading + (turn ?? 0) * side;
+    const drift = Math.sin(this.remaining * 2 + tank.id) * (0.018 + closest * 0.001);
+    return {
+      dx: turn === undefined ? 0 : Math.sin(angle),
+      dz: turn === undefined ? 0 : Math.cos(angle),
+      aim: bearing + drift,
+      fire: visible && closest < 36 && target.shield <= 0.05,
+    };
+  }
+
+  private respawnTank(tank: Tank): void {
+    let best = spawns[tank.id];
+    let bestScore = -Infinity;
+    for (const spawn of spawns) {
+      if (!this.canMove(tank, spawn.x, spawn.z)) continue;
+      let distance = Infinity;
+      let visible = 0;
+      for (const other of this.tanks) {
+        if (other.hp === 0) continue;
+        distance = Math.min(distance, Math.hypot(other.x - spawn.x, other.z - spawn.z));
+        if (canSee(spawn.x, spawn.z, other)) visible++;
+      }
+      const score = distance - visible * 12;
+      if (score > bestScore) {
+        best = spawn;
+        bestScore = score;
+      }
+    }
+    if (bestScore === -Infinity) return;
+    const yaw = Math.atan2(-best.x, -best.z);
+    Object.assign(tank, best, { hp: 100, respawn: 0, shield: 2, cooldown: 0, yaw, aim: yaw });
+  }
+
+  private updateShots(dt: number): void {
+    const travel = dt * shotSpeed;
+    this.shots = this.shots.filter((shot) => {
+      if (this.done) return false;
+      const dx = Math.sin(shot.aim);
+      const dz = Math.cos(shot.aim);
+      let distance = wallDistance(shot.x, shot.z, dx, dz);
+      let victim: Tank | undefined;
+      for (const tank of this.tanks) {
+        if (tank === shot.owner || tank.hp === 0) continue;
+        const x = tank.x - shot.x;
+        const z = tank.z - shot.z;
+        const along = x * dx + z * dz;
+        const across = x * dz - z * dx;
+        if (along < -radius || Math.abs(across) > radius) continue;
+        const halfChord = Math.sqrt(radius ** 2 - across ** 2);
+        if (along + halfChord < 0) continue;
+        const entry = Math.max(0, along - halfChord);
+        if (entry >= distance) continue;
+        distance = entry;
+        victim = tank;
+      }
+      shot.x += dx * Math.min(distance, travel);
+      shot.z += dz * Math.min(distance, travel);
+      if (distance <= travel) {
+        this.events.push({ x: shot.x, z: shot.z, type: 'hit' });
+        if (victim && victim.shield <= 0) this.damage(victim, shot.owner);
+        return false;
+      }
+      return Math.abs(shot.x) < arenaLimit && Math.abs(shot.z) < arenaLimit;
+    });
+  }
+
+  private damage(victim: Tank, attacker: Tank): void {
+    victim.hp = Math.max(0, victim.hp - 35);
+    if (victim.hp > 0) return;
+    victim.deaths++;
+    victim.respawn = 4;
+    attacker.kills++;
+    this.events.push({ x: victim.x, z: victim.z, type: 'death' });
+    this.done = attacker.kills >= 10;
+  }
+}
