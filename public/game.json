@@ -1,0 +1,11 @@
+{
+  "id": "tank-arena",
+  "name": "Tank Arena",
+  "description": "Treino local de tanques contra cinco bots.",
+  "version": "0.1.0",
+  "protocolVersion": 1,
+  "entryPoint": "index.html",
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "supportsMobile": true
+}
