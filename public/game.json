@@ -6,6 +6,6 @@
   "protocolVersion": 1,
   "entryPoint": "index.html",
   "minPlayers": 2,
-  "maxPlayers": 2,
+  "maxPlayers": 6,
   "supportsMobile": true
 }
