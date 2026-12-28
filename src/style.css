@@ -1,0 +1,277 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #131910;
+  color: #fff;
+  font: 600 15px system-ui;
+  touch-action: none;
+  user-select: none;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  cursor: crosshair;
+}
+aside,
+section,
+output,
+main,
+.label {
+  position: fixed;
+  pointer-events: none;
+}
+aside,
+section {
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  background: #101610e8;
+  padding: 10px 18px;
+  gap: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  box-shadow: 0 4px 20px #0004;
+}
+aside {
+  top: 12px;
+}
+section {
+  bottom: 12px;
+  border-bottom: 3px solid #aabb65;
+}
+em,
+small {
+  color: #dfed79;
+}
+strong,
+h1 {
+  font-family: Impact, 'Arial Black', sans-serif;
+  font-weight: 1000;
+  font-style: italic;
+}
+main {
+  z-index: 3;
+  inset: 0;
+  background: linear-gradient(90deg, #0a100cd9, transparent 92%);
+  padding: 0 9vw;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+main[hidden],
+output:empty,
+section:empty {
+  display: none;
+}
+small {
+  letter-spacing: 0.24em;
+}
+h1 {
+  font-size: clamp(36px, 8vw, 110px);
+  letter-spacing: -0.06em;
+  margin: 0.1em 0;
+}
+p {
+  line-height: 1.65;
+  white-space: pre-line;
+  text-shadow: 0 2px 6px black;
+  margin: 0 0 24px;
+}
+button {
+  pointer-events: auto;
+  border: none;
+  background: #dfed79;
+  color: #131910;
+  font: inherit;
+  padding: 14px 26px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+button:hover {
+  background: white;
+}
+aside button {
+  padding: 6px 9px;
+  color: white;
+  background: #ffffff21;
+}
+aside button:hover {
+  background: #47523c;
+}
+.label {
+  text-align: center;
+  transform: translate(-50%, -100%);
+  text-shadow: 0 1px 3px black;
+  font-size: 12px;
+  width: 60px;
+}
+.label:after {
+  content: '';
+  display: block;
+  height: 5px;
+  border: 1px solid #181c15;
+  background: linear-gradient(90deg, #c8ea67 var(--hp), #282b25 var(--hp));
+}
+output {
+  left: 50%;
+  top: 35%;
+  transform: translateX(-50%);
+  font-size: 24px;
+  text-shadow: 0 2px 6px black;
+  z-index: 1;
+}
+.pad {
+  position: fixed;
+  pointer-events: none;
+  border: 2px solid #fff9;
+  border-radius: 100%;
+  width: 96px;
+  height: 96px;
+  transform: translate(-50%, -50%);
+  background: #1114;
+}
+.pad:after {
+  content: '';
+  position: absolute;
+  left: 30px;
+  top: 30px;
+  width: 32px;
+  height: 32px;
+  background: #fffc;
+  border-radius: 100%;
+  transform: translate(var(--x), var(--y));
+}
+@media (max-width: 720px), (max-height: 500px) {
+  aside,
+  section {
+    font-size: 12px;
+    gap: 10px;
+    padding: 6px 10px;
+  }
+  strong {
+    display: none;
+  }
+  p {
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+  main {
+    padding-top: 40px;
+  }
+  .label {
+    font-size: 10px;
+    width: 40px;
+  }
+}
+#hud[hidden] {
+  display: none;
+}
+#hud,
+#board {
+  font-variant-numeric: tabular-nums;
+  border-radius: 6px;
+}
+#hud {
+  align-items: flex-start;
+  gap: 16px;
+}
+#hud div {
+  display: grid;
+  gap: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-size: 10px;
+  color: #cad4bf;
+  min-width: 60px;
+}
+#hud b {
+  font-size: 15px;
+  color: white;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#hud #points,
+.mine {
+  color: #dfed79;
+}
+#board {
+  position: fixed;
+  right: 14px;
+  top: 12px;
+  z-index: 2;
+  background: #101610e8;
+  font-size: 13px;
+  box-shadow: 0 4px 20px #0004;
+}
+summary {
+  cursor: pointer;
+  padding: 9px 14px;
+  color: #dfed79;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+table {
+  border-collapse: collapse;
+}
+th,
+td {
+  text-align: right;
+  padding: 5px 10px;
+  border-top: 1px solid #ffffff17;
+}
+th {
+  font-size: 10px;
+  color: #cad4bf;
+  text-transform: uppercase;
+}
+td:nth-child(2),
+th:nth-child(2) {
+  text-align: left;
+}
+.mine {
+  background: #dfed791b;
+}
+progress {
+  width: 120px;
+  height: 5px;
+  appearance: none;
+  border: 0;
+  background: #51564c;
+}
+progress::-webkit-progress-bar {
+  background: #51564c;
+}
+progress::-webkit-progress-value {
+  background: var(--fill, #dfed79);
+}
+progress::-moz-progress-bar {
+  background: var(--fill, #dfed79);
+}
+progress.loading {
+  --fill: #ffb762;
+}
+@media (max-width: 849px) {
+  #board {
+    top: 62px;
+    right: 8px;
+  }
+  #board[open] {
+    top: 62px;
+  }
+  progress {
+    width: 84px;
+  }
+  #hud {
+    gap: 10px;
+  }
+  th,
+  td {
+    padding: 3px 8px;
+  }
+}
