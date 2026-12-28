@@ -12,11 +12,25 @@ export function controls(
   const pointers = new Map<number, { move: boolean; x: number; y: number; pad: HTMLElement }>();
   let pointer: { x: number; y: number } | undefined;
   let trigger = false;
+  let mouseHeld = false;
+  const bindings = new Set([
+    'KeyW',
+    'KeyA',
+    'KeyS',
+    'KeyD',
+    'ArrowUp',
+    'ArrowDown',
+    'ArrowLeft',
+    'ArrowRight',
+    'Space',
+    'KeyP',
+  ]);
   const input = { dx: 0, dz: 0, aim: 0, fire: false };
 
   function clear() {
     pointer = undefined;
     keys.clear();
+    mouseHeld = false;
     trigger = false;
     input.dx = input.dz = 0;
     input.fire = false;
@@ -24,46 +38,82 @@ export function controls(
     pointers.clear();
   }
 
-  window.addEventListener('blur', onBlur, options);
+  function interrupt() {
+    clear();
+    onBlur();
+  }
+  window.addEventListener('blur', interrupt, options);
+  window.addEventListener('pagehide', clear, options);
+  document.addEventListener('fullscreenchange', clear, options);
   document.addEventListener(
     'visibilitychange',
     () => {
-      if (document.hidden) onBlur();
+      if (document.hidden) interrupt();
     },
     options,
   );
+
+  // Browser menus can consume keyup and pointerup while the game still has focus.
+  for (const type of ['contextmenu', 'auxclick'] as const) {
+    canvas.addEventListener(type, (event) => event.preventDefault(), options);
+  }
+  canvas.addEventListener(
+    'mousedown',
+    (event) => {
+      if (event.button !== 0) event.preventDefault();
+    },
+    options,
+  );
+
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.code === 'KeyP' && !event.repeat) togglePause();
-      if (!active() || (event.target instanceof Element && event.target.closest('button, summary'))) return;
-      keys.add(event.code);
-      if (event.code === 'Space') {
-        event.preventDefault();
-        if (!event.repeat && canFire()) trigger = true;
+      if (event.metaKey || event.altKey || event.ctrlKey || event.code === 'Escape' || event.code === 'Tab') {
+        clear();
+        return;
       }
+      if (!bindings.has(event.code) || document.hidden) return;
+      if (event.code === 'KeyP') {
+        if (!event.repeat) togglePause();
+        return;
+      }
+      if (
+        !active() ||
+        (event.target instanceof Element &&
+          event.target.closest('button, summary, input, textarea, select, [contenteditable]'))
+      )
+        return;
+      event.preventDefault();
+      // Repeated keydowns after a pause or focus change must not restart movement.
+      if (event.repeat) return;
+      keys.add(event.code);
+      if (event.code === 'Space' && canFire()) trigger = true;
     },
     options,
   );
-  window.addEventListener('keyup', (event) => keys.delete(event.code), options);
+  window.addEventListener('keyup', (event) => keys.delete(event.code), { ...options, capture: true });
+
+  function mouseDown(event: PointerEvent) {
+    canvas.setPointerCapture(event.pointerId);
+    pointer = { x: event.clientX, y: event.clientY };
+    mouseHeld = true;
+    if (canFire()) trigger = true;
+  }
   canvas.addEventListener(
     'pointerdown',
     (event) => {
       if (!active() || event.button !== 0) return;
+      if (event.pointerType === 'mouse') return mouseDown(event);
+      const move = event.clientX < innerWidth / 2;
+      if ([...pointers.values()].some((touch) => touch.move === move)) return;
       canvas.setPointerCapture(event.pointerId);
-      if (event.pointerType === 'mouse') {
-        pointer = { x: event.clientX, y: event.clientY };
-        input.fire = true;
-        trigger = canFire();
-        return;
-      }
       const pad = document.createElement('div');
       pad.className = 'pad';
       pad.style.left = event.clientX + 'px';
       pad.style.top = event.clientY + 'px';
       document.body.append(pad);
       pointers.set(event.pointerId, {
-        move: event.clientX < innerWidth / 2,
+        move,
         x: event.clientX,
         y: event.clientY,
         pad,
@@ -76,6 +126,9 @@ export function controls(
     (event) => {
       if (!active()) return;
       if (event.pointerType === 'mouse') {
+        // With another button held, primary press/release arrives as pointermove.
+        if (!(event.buttons & 1)) mouseHeld = false;
+        else if (event.button === 0 && !mouseHeld) mouseDown(event);
         pointer = { x: event.clientX, y: event.clientY };
         return;
       }
@@ -103,14 +156,15 @@ export function controls(
   function release(event: PointerEvent) {
     const touch = pointers.get(event.pointerId);
     if (touch?.move) input.dx = input.dz = 0;
-    else if (touch || event.pointerType === 'mouse') input.fire = false;
+    else if (touch) input.fire = false;
+    else if (event.pointerType === 'mouse') mouseHeld = false;
     if (event.type === 'pointercancel') trigger = false;
     touch?.pad.remove();
     pointers.delete(event.pointerId);
   }
-  for (const type of ['lostpointercapture', 'pointerup', 'pointercancel'] as const) {
-    canvas.addEventListener(type, release, options);
-  }
+  canvas.addEventListener('lostpointercapture', release, options);
+  window.addEventListener('pointerup', release, { ...options, capture: true });
+  window.addEventListener('pointercancel', release, { ...options, capture: true });
   const axis = (first: string, second: string) => Number(keys.has(first) || keys.has(second));
   return {
     clear,
@@ -125,7 +179,7 @@ export function controls(
       const dx = axis('KeyD', 'ArrowRight') - axis('KeyA', 'ArrowLeft');
       const dz = axis('KeyS', 'ArrowDown') - axis('KeyW', 'ArrowUp');
       if (pointer) input.aim = aim(pointer.x, pointer.y);
-      const fire = trigger || input.fire || keys.has('Space');
+      const fire = trigger || mouseHeld || input.fire || keys.has('Space');
       trigger = false;
       return { dx: dx || input.dx, dz: dz || input.dz, aim: input.aim, fire };
     },

@@ -21,3 +21,5 @@ O placar pode ser recolhido. A barra marca os 1,5 s de recarga. Um tanque destru
 ## Verificações
 
 Execute `npm run lint`, `npm run format:check`, `npm test` e `npm run build`. O workflow de build na main precisa do secret `SDK_READ_TOKEN` de leitura do SDK.
+
+Na arena, o clique direito e o botão central não acionam comandos do navegador. Perder o foco ou alternar a tela cheia limpa os controles. Solte e pressione a tecla novamente para retomar o movimento.
