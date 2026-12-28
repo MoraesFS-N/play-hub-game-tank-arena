@@ -1,8 +1,8 @@
 {
   "id": "tank-arena",
   "name": "Tank Arena",
-  "description": "Treino local de tanques contra cinco bots.",
-  "version": "0.1.0",
+  "description": "Batalhas de tanques online para até seis jogadores e treino local contra bots.",
+  "version": "0.2.0",
   "protocolVersion": 1,
   "entryPoint": "index.html",
   "minPlayers": 2,

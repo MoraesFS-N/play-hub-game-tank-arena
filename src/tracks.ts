@@ -3,7 +3,7 @@ import { trackOffset, treadWidth } from './hull';
 import type { Tank } from './sim';
 
 // One bounded batch for all vehicles. Multiply fades back to white (unchanged soil).
-export function tracks(world: T.Scene, tanks: Tank[]) {
+export function tracks(world: T.Scene, count: number, only?: number) {
   const capacity = 3072,
     lifetime = 8;
   const rubber = new T.MeshBasicMaterial({
@@ -22,7 +22,7 @@ export function tracks(world: T.Scene, tanks: Tank[]) {
   mesh.count = 0;
   mesh.renderOrder = -1;
   world.add(mesh);
-  const last = tanks.map(() =>
+  const last = Array.from({ length: count }, () =>
     [-trackOffset, trackOffset].map((side) => ({ side, x: 0, z: 0, valid: false })),
   );
   const stamp = new T.Matrix4(),
@@ -30,13 +30,16 @@ export function tracks(world: T.Scene, tanks: Tank[]) {
   const born = new Float32Array(capacity);
   let cursor = 0,
     time = 0;
-  function step() {
-    tanks.forEach(({ x, z, yaw, hp }, id) => {
-      for (const prev of last[id]) {
-        if (!hp) {
+  function step(tanks: (Tank | undefined)[]) {
+    last.forEach((sides, id) => {
+      if (only !== undefined && id !== only) return;
+      const tank = tanks[id];
+      for (const prev of sides) {
+        if (!tank?.hp) {
           prev.valid = false;
           continue;
         }
+        const { x, z, yaw } = tank;
         const tx = x + prev.side * Math.cos(yaw),
           tz = z - prev.side * Math.sin(yaw);
         if (!prev.valid) {

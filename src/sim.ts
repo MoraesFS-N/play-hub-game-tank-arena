@@ -17,7 +17,7 @@ export interface Tank {
   cooldown: number;
 }
 
-interface Input {
+export interface Input {
   dx: number;
   dz: number;
   aim: number;
@@ -31,7 +31,7 @@ interface Shot {
   owner: Tank;
 }
 
-interface SimEvent {
+export interface SimEvent {
   x: number;
   z: number;
   type: 'hit' | 'fire' | 'death';

@@ -1,13 +1,23 @@
 # Tank Arena
 
-Treino local 3D contra cinco bots. Vence quem fizer dez abates ou liderar após cinco minutos. O disparo remove a proteção inicial. Após uma destruição, o tanque retorna em quatro segundos. Não há persistência, salas online ou envio de resultados.
+Combate 3D todos contra todos para duas a seis pessoas. Vence quem fizer dez abates, liderar após cinco minutos ou for o último participante restante. Se houver empate na liderança ao fim do tempo, o primeiro lugar é compartilhado. O treino independente tem cinco bots e roda localmente.
 
-Com Node 22.13+ e Git, inicialize o SDK com `git submodule update --init`, rode `npm ci` e `npm run dev`. Abra a URL local em um navegador com WebGL 2. O manifesto v1 permite salas de 2 a 6 pessoas. Os bots pertencem apenas à simulação local e não ocupam vagas nas salas. No iframe local, a inicialização exige o handshake v1 da mesma origem com playerId practice. O portal controla a tela cheia e a saída. A simulação não usa credenciais da API.
+Com Node 22.13+ e Git, inicialize o SDK com `git submodule update --init`, rode `npm ci` e `npm run dev`. Abra a URL local em um navegador com WebGL 2.
 
-WASD ou setas dirigem, mouse aponta, clique ou espaço dispara e P pausa. Na tela de toque, arraste à esquerda para dirigir e à direita para mirar e atirar. Tela cheia depende do navegador. Modelos e terreno são gerados no código com Three.js.
+## Partida online
 
-Execute `npm run lint`, `npm run format:check`, `npm test` e `npm run build`. O workflow de build na main precisa do secret SDK_READ_TOKEN de leitura do SDK.
+O portal abre a partida em um iframe da mesma origem. O handshake v1 do SDK entrega o ID da partida, o índice do jogador e o ingresso. No ambiente local, o portal também pode abrir o treino com `playerId: practice`. O portal controla a tela cheia e a saída de jogos incorporados.
 
-O placar pode ser recolhido. Um abate vale um ponto e empates compartilham a posição. A barra marca os 1,5 s de recarga. Os tanques aceleram e freiam progressivamente, com velocidade máxima de 8 unidades/s para o jogador e 6 para bots.
+O jogo solicita um token descartável via `POST /api/tank-arena/game/{matchId}/socket-ticket` com o cabeçalho `X-Game-Ticket` e o token CSRF da sessão. Envia o token descartável como primeira mensagem WebSocket. Em seguida, envia direção, mira e disparo com uma sequência crescente, a 20 Hz. A API calcula a simulação, transmite o estado autorizado a 30 Hz e fornece somente os campos de placar dos adversários ocultos.
 
-A colisão do casco acompanha o giro das esteiras e considera as bordas das coberturas. As marcas no terreno duram até oito segundos. Poeira, recuo, clarão e fumaça são efeitos visuais locais.
+Ao perder o foco, o navegador cancela a entrada. Em caso de desconexão, o relógio continua e o jogo tenta obter um novo token para retomar do estado atual. A API elimina o participante após 20 segundos de desconexão. Ao fim, o cliente exibe a posição, os abates e as mortes. Use **Voltar à sala** para organizar a revanche.
+
+## Controles
+
+WASD ou setas dirigem, mouse aponta e clique ou espaço dispara. Na tela de toque, arraste à esquerda para dirigir e à direita para mirar e atirar. P pausa o treino. Modelos e terreno são gerados no código com Three.js.
+
+O placar pode ser recolhido. A barra marca os 1,5 s de recarga. Um tanque destruído reaparece após quatro segundos com dois segundos de proteção, interrompida pelo disparo. Poeira, recuo, clarão e fumaça são efeitos de apresentação.
+
+## Verificações
+
+Execute `npm run lint`, `npm run format:check`, `npm test` e `npm run build`. O workflow de build na main precisa do secret `SDK_READ_TOKEN` de leitura do SDK.

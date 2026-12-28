@@ -2,7 +2,19 @@ import { tracks } from './tracks';
 import { fitHull, trackOffset, treadWidth, trackLength } from './hull';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { reloadSeconds, names, walls, type Sim } from './sim';
+import { reloadSeconds, names, walls, type SimEvent, type Tank } from './sim';
+
+type SceneTank = Tank & { name?: string };
+export interface SceneState {
+  tanks: (SceneTank | undefined)[];
+  events: SimEvent[];
+  shots: { x: number; z: number }[];
+}
+
+function lerpAngle(from: number, to: number, alpha: number) {
+  const delta = to - from;
+  return from + Math.atan2(Math.sin(delta), Math.cos(delta)) * alpha;
+}
 
 function terrain() {
   const c = document.createElement('canvas');
@@ -47,7 +59,7 @@ function terrain() {
   tex.colorSpace = T.SRGBColorSpace;
   return tex;
 }
-export function scene(sim: Sim) {
+export function scene(state: SceneState, playerId = 0, online = false) {
   const renderer = new T.WebGLRenderer({ antialias: true });
   const canvas = renderer.domElement;
   document.body.prepend(canvas);
@@ -126,7 +138,8 @@ export function scene(sim: Sim) {
       }
     }),
   );
-  const tanks = sim.tanks.map(({ id }) => {
+  const tanks = names.map((name, id) => {
+    const mine = id === playerId;
     const paint = [0x74874e, 0x93543b, 0x536467, 0x947848, 0x756455, 0x596044][id];
     const hull = assembly((p) => {
       p(box(2, 0.74, 3.2), paint, 0, 0.84, 0);
@@ -174,11 +187,11 @@ export function scene(sim: Sim) {
       p(new T.CylinderGeometry(0.21, 0.26, 0.95, 12), paint, 0, 1.58, 1.13, Math.PI / 2);
       p(new T.CylinderGeometry(0.115, 0.15, 2.4, 12), 0x343732, 0, 1.58, 1.75, Math.PI / 2);
       p(box(0.34, 0.35, 0.43), 0x222222, 0, 1.58, 2.9);
-      p(box(0.26, 0.03, 1.18), id ? 0xea7149 : 0x65e4ff, 0.36, 1.89, 0);
+      p(box(0.26, 0.03, 1.18), mine ? 0x65e4ff : 0xea7149, 0.36, 1.89, 0);
     });
     const ring = new T.Mesh(
       new T.RingGeometry(2, 2.08, 48),
-      new T.MeshBasicMaterial({ color: id ? 0xff673f : 0x68edff }),
+      new T.MeshBasicMaterial({ color: mine ? 0x68edff : 0xff673f }),
     );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.04;
@@ -187,7 +200,8 @@ export function scene(sim: Sim) {
     world.add(group);
     const label = document.createElement('div');
     label.className = 'label';
-    label.textContent = names[id];
+    label.textContent = name;
+    label.hidden = true;
     document.body.append(label);
     return { group, hull, turret, label, ring, dust: 0, smoke: 0 };
   });
@@ -218,20 +232,21 @@ export function scene(sim: Sim) {
     );
     sprite.visible = false;
     world.add(sprite);
-    return { sprite, life: 0, smoke: false };
+    return { sprite, life: 0, smoke: false, owner: undefined as number | undefined };
   });
   let cloudIndex = 0;
-  function puff(x: number, y: number, z: number, smoke: boolean) {
+  function puff(x: number, y: number, z: number, smoke: boolean, owner?: number) {
     const f = clouds[cloudIndex++ % clouds.length];
     f.life = 1;
     f.smoke = smoke;
+    f.owner = owner;
     f.sprite.position.set(x, y, z);
     f.sprite.material.color.set(smoke ? 0x282624 : 0xbda57b);
   }
   let slot = 0;
   function effects() {
-    trails.step();
-    for (const e of sim.events) {
+    trails.step(state.tanks);
+    for (const e of state.events) {
       const f = fx[slot++ % fx.length];
       f.age = 0;
       f.flash = e.type === 'fire';
@@ -253,43 +268,54 @@ export function scene(sim: Sim) {
   function aim(x: number, y: number) {
     ray.setFromCamera(new T.Vector2((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight), camera);
     const pos = ray.ray.intersectPlane(plane, new T.Vector3()),
-      me = sim.tanks[0];
-    return pos ? Math.atan2(pos.x - me.x, pos.z - me.z) : me.aim;
+      me = state.tanks[playerId];
+    return pos && me ? Math.atan2(pos.x - me.x, pos.z - me.z) : (me?.aim ?? 0);
   }
-  const trails = tracks(world, sim.tanks);
-  const last = sim.tanks.map((t) => ({ ...t }));
+  const trails = tracks(world, tanks.length, online ? playerId : undefined);
+  let last: SceneState['tanks'] = [];
   function beforeStep() {
-    sim.tanks.forEach((t, i) => Object.assign(last[i], t));
+    last = state.tanks.map((t) => t && { ...t });
   }
+  let x = 0,
+    z = 0;
   function render(dt: number, alpha = 1) {
     trails.fade(dt);
-    const poses = sim.tanks.map((t, i) => {
+    const poses = state.tanks.map((t, i) => {
       const from = last[i];
-      if (from.hp === 0 || t.hp === 0) return t;
+      if (!from?.hp || !t?.hp) return t;
       const pose = {
         ...t,
         x: T.MathUtils.lerp(from.x, t.x, alpha),
         z: T.MathUtils.lerp(from.z, t.z, alpha),
-        yaw: T.MathUtils.lerp(from.yaw, t.yaw, alpha),
+        yaw: lerpAngle(from.yaw, t.yaw, alpha),
+        aim: lerpAngle(from.aim, t.aim, alpha),
       };
-      return { ...pose, ...fitHull(pose.x, pose.z, pose.yaw, walls) };
+      return online ? pose : { ...pose, ...fitHull(pose.x, pose.z, pose.yaw, walls) };
     });
-    const me = poses[0],
-      x = T.MathUtils.clamp(me.x, -31, 31),
+    const me = poses[playerId];
+    if (me) {
+      x = T.MathUtils.clamp(me.x, -31, 31);
       z = T.MathUtils.clamp(me.z, -31, 31);
+    }
     const scale = Math.max(1, Math.min(1.65, 1 / camera.aspect));
     camera.position.set(x, 29 * scale, z + 21 * scale);
     camera.lookAt(x, 0, z);
     camera.updateMatrixWorld();
-    poses.forEach((t, i) => {
-      const { group, hull, turret, label, ring } = tanks[i];
+    tanks.forEach((model, i) => {
+      const { group, hull, turret, label, ring } = model;
+      const t = poses[i];
+      if (!t?.hp) {
+        group.visible = false;
+        label.hidden = true;
+        label.style.removeProperty('--hp');
+        return;
+      }
       group.position.set(t.x, 0, t.z);
-      group.visible = t.respawn <= 0;
+      group.visible = true;
       hull.rotation.y = t.yaw;
       turret.rotation.y = t.aim;
       const kick = 0.28 * Math.max(0, 1 - (reloadSeconds - t.cooldown) / 0.16) ** 2;
       turret.position.set(-Math.sin(t.aim) * kick, 0, -Math.cos(t.aim) * kick);
-      const model = tanks[i];
       model.dust -= dt;
       model.smoke -= dt;
       if (t.hp > 0 && Math.hypot(t.vx, t.vz) > 2 && model.dust <= 0) {
@@ -300,21 +326,26 @@ export function scene(sim: Sim) {
           0.22,
           t.z - 1.35 * Math.cos(t.yaw) - side * Math.sin(t.yaw),
           false,
+          i,
         );
       }
       if (t.hp > 0 && t.hp < 100 && model.smoke <= 0) {
         model.smoke = t.hp < 50 ? 0.09 : 0.24;
-        puff(t.x - 1.15 * Math.sin(t.yaw), 1.35, t.z - 1.15 * Math.cos(t.yaw), true);
+        puff(t.x - 1.15 * Math.sin(t.yaw), 1.35, t.z - 1.15 * Math.cos(t.yaw), true, i);
       }
-      ring.material.color.set(t.shield > 0 ? 0xfff5ac : i ? 0xff673f : 0x68edff);
+      ring.material.color.set(t.shield > 0 ? 0xfff5ac : i === playerId ? 0x68edff : 0xff673f);
       const v = new T.Vector3(t.x, 3, t.z - 1).project(camera);
-      label.hidden = !group.visible || Math.abs(v.x) > 1 || Math.abs(v.y) > 1;
+      label.hidden = Math.abs(v.x) > 1 || Math.abs(v.y) > 1;
+      const name = t.name ?? names[i];
+      if (label.textContent !== name) label.textContent = name;
       label.style.left = (v.x + 1) * 50 + '%';
       label.style.top = (1 - v.y) * 50 + '%';
       label.style.setProperty('--hp', t.hp + '%');
     });
-    shots.count = sim.shots.length;
-    sim.shots.forEach((s, i) => shots.setMatrixAt(i, new T.Matrix4().makeTranslation(s.x, 1.5, s.z)));
+    shots.count = Math.min(64, state.shots.length);
+    state.shots
+      .slice(0, shots.count)
+      .forEach((s, i) => shots.setMatrixAt(i, new T.Matrix4().makeTranslation(s.x, 1.5, s.z)));
     shots.instanceMatrix.needsUpdate = true;
     for (const f of fx) {
       f.age += dt * (f.flash ? 7 : 2);
@@ -327,6 +358,7 @@ export function scene(sim: Sim) {
       }
     }
     for (const f of clouds) {
+      if (online && f.owner !== undefined && !state.tanks[f.owner]) f.life = 0;
       f.life -= dt * (f.smoke ? 0.78 : 1.65);
       f.sprite.visible = f.life > 0;
       if (!f.sprite.visible) continue;
@@ -337,5 +369,22 @@ export function scene(sim: Sim) {
     }
     renderer.render(world, camera);
   }
-  return { beforeStep, render, effects, aim, canvas };
+  function dispose() {
+    window.removeEventListener('resize', resize);
+    for (const { label } of tanks) label.remove();
+    world.traverse((object) => {
+      if (object instanceof T.Mesh) {
+        object.geometry.dispose();
+        object.material.dispose();
+      }
+      if (object instanceof T.Sprite) object.material.dispose();
+      if (object instanceof T.InstancedMesh) object.dispose();
+    });
+    floor.material.map?.dispose();
+    cloudMap.dispose();
+    sun.shadow.dispose();
+    renderer.dispose();
+    canvas.remove();
+  }
+  return { beforeStep, render, effects, aim, canvas, dispose };
 }

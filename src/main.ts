@@ -1,239 +1,333 @@
-import { connect } from './bridge';
 import { isGameManifest } from '@play-hub/game-sdk';
-import { names, reloadSeconds, Sim } from './sim';
-import { scene } from './scene';
+import { connect, type Context } from './bridge';
+import { controls } from './controls';
+import { followMatch } from './live';
+import type { LiveState, Score } from './live-state';
+import { scene, type SceneState } from './scene';
+import { names, reloadSeconds, Sim, type Tank } from './sim';
 import './style.css';
 
-const el = (s: string) => document.querySelector<HTMLElement>(s)!;
+const el = (selector: string) => document.querySelector<HTMLElement>(selector)!;
 const panel = el('main'),
   info = el('p'),
-  start = document.querySelector<HTMLButtonElement>('#start')!;
+  start = document.querySelector<HTMLButtonElement>('#start')!,
+  exit = el('#leave');
+
 async function boot() {
   const manifest = await (await fetch('./game.json')).json();
   if (!isGameManifest(manifest) || manifest.id !== 'tank-arena') throw Error('Manifesto inválido');
-  if (window.parent !== window) {
-    if (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
-      info.textContent = 'Treino disponível apenas no ambiente local.';
-      return;
-    }
+  const embedded = window.parent !== window;
+  let context: Context | undefined;
+  let leave: (() => void) | undefined;
+  if (embedded) {
     el('#full').hidden = true;
     info.textContent = 'Conectando ao Play Hub…';
-    const ready = await new Promise<boolean>((resolve) => {
-      const dispose = connect(({ playerId }) => {
+    context = await new Promise<Context | undefined>((resolve) => {
+      const bridge = connect((payload) => {
         clearTimeout(timeout);
-        resolve(playerId === 'practice');
+        resolve(payload);
       });
+      leave = bridge.leave;
       const timeout = window.setTimeout(() => {
-        dispose();
-        resolve(false);
+        bridge.dispose();
+        resolve(undefined);
       }, 8000);
-      window.addEventListener('pagehide', dispose, { once: true });
+      window.addEventListener('pagehide', bridge.dispose, { once: true });
     });
-    if (!ready) {
-      info.textContent = 'Volte ao catálogo e abra o treino novamente.';
+    if (!context || !/^(practice|[0-5])$/.test(context.playerId)) {
+      info.textContent = 'Volte ao Play Hub e abra a partida novamente.';
       return;
     }
   }
-  const sim = new Sim(),
-    view = scene(sim),
-    me = sim.tanks[0];
-  const keys = new Set<string>(),
-    input = { dx: 0, dz: 0, aim: me.aim, fire: false };
-  let active = false,
-    begun = false,
-    count = 3,
-    previous = 0,
-    acc = 0;
-  const pointers = new Map<number, { move: boolean; x: number; y: number; pad: HTMLElement }>();
+
+  if (context?.playerId === 'practice' && !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+    info.textContent = 'Treino disponível apenas no ambiente local.';
+    return;
+  }
+  const online = context?.playerId !== undefined && context.playerId !== 'practice';
+  const local = online ? undefined : new Sim();
+  const state: SceneState = local ?? { tanks: [], shots: [], events: [] };
+  const playerId = online ? Number(context?.playerId) : 0;
+  const view = scene(state, playerId, online);
   const board = document.querySelector('details')!,
-    bar = document.querySelector('progress')!;
-  board.open = innerWidth >= 850;
+    bar = document.querySelector('progress')!,
+    output = el('output');
   const timer = el('#timer'),
     armor = el('#armor'),
-    points = el('#points');
+    points = el('#points'),
+    score = el('#score');
+  const hud = el('#hud');
+  board.open = innerWidth >= 850;
+
+  let active = false;
+  let begun = false;
+  let count = 3;
+  let lastFrame = performance.now();
+  let accumulated = 0;
+  let received = 0;
+  let snapshot: LiveState | undefined;
+  let link: ReturnType<typeof followMatch> | undefined;
+  let inputTimer: number | undefined;
+  let frameId: number;
   let previousScores = '';
-  function updateHud() {
-    const signature = sim.tanks.map((t) => t.kills + '/' + t.deaths).join(',');
+  const practiceScores = () =>
+    local!.tanks.map(({ id, kills, deaths }) => ({
+      id,
+      kills,
+      deaths,
+      name: names[id],
+      connected: true,
+      eliminated: false,
+    }));
+
+  function updateHud(scores: Score[], me: Tank | undefined, remaining: number, winners: number[]) {
+    const winnersSet = new Set(winners);
+    const compare = (a: Score, b: Score) =>
+      Number(winnersSet.has(b.id)) - Number(winnersSet.has(a.id)) ||
+      Number(a.eliminated) - Number(b.eliminated) ||
+      b.kills - a.kills;
+    const rankOf = (tank: Score) => 1 + scores.filter((other) => compare(other, tank) < 0).length;
+    const signature = JSON.stringify([
+      scores.map(({ id, name, kills, deaths, connected, eliminated }) => [
+        id,
+        name,
+        kills,
+        deaths,
+        connected,
+        eliminated,
+      ]),
+      winners,
+    ]);
     if (previousScores !== signature) {
       previousScores = signature;
-      const rows = [...sim.tanks]
-        .sort((a, b) => b.kills - a.kills)
-        .map((t) => {
-          const row = document.createElement('tr');
-          if (t === me) row.className = 'mine';
-          const rank = 1 + sim.tanks.filter((o) => o.kills > t.kills).length;
-          for (const value of [rank, names[t.id], t.kills, t.deaths])
-            row.insertCell().textContent = String(value);
-          return row;
-        });
+      const rows = [...scores].sort(compare).map((tank) => {
+        const row = document.createElement('tr');
+        if (tank.id === playerId) row.className = 'mine';
+        const status = tank.eliminated ? ' · eliminado' : tank.connected ? '' : ' · offline';
+        for (const value of [rankOf(tank), tank.name + status, tank.kills, tank.deaths])
+          row.insertCell().textContent = String(value);
+        return row;
+      });
       el('tbody').replaceChildren(...rows);
-      points.textContent = me.kills + ' / 10';
     }
-    const tenths = Math.ceil(me.cooldown * 10 - 1e-8);
-    timer.textContent =
-      me.hp === 0 ? 'Inativo' : tenths > 0 ? (tenths / 10).toFixed(1).replace('.', ',') + ' s' : 'Pronto';
-    bar.value = me.hp === 0 ? 0 : 1 - me.cooldown / reloadSeconds;
+
+    const ownScore = scores.find(({ id }) => id === playerId);
+    const rank = ownScore ? rankOf(ownScore) : 0;
+    const time = Math.max(0, Math.ceil(remaining));
+    const clock = Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0');
+    score.textContent = rank ? clock + '   •   ' + rank + 'º de ' + scores.length : clock;
+    points.textContent = (ownScore?.kills ?? 0) + ' / 10';
+
+    const tenths = Math.ceil((me?.cooldown ?? 0) * 10 - 1e-8);
+    timer.textContent = !me?.hp
+      ? 'Inativo'
+      : tenths > 0
+        ? (tenths / 10).toFixed(1).replace('.', ',') + ' s'
+        : 'Pronto';
+    bar.value = me?.hp ? 1 - me.cooldown / reloadSeconds : 0;
     bar.classList.toggle('loading', bar.value < 0.99999);
-    armor.textContent = me.hp + '%';
+    armor.textContent = me ? me.hp + '%' : '—';
+    return { ownScore, rank };
   }
-  let pointer: { x: number; y: number } | undefined;
-  let trigger = false;
-  function clear() {
-    pointer = undefined;
-    keys.clear();
-    trigger = false;
-    input.dx = input.dz = 0;
-    input.fire = false;
-    for (const p of pointers.values()) p.pad.remove();
-    pointers.clear();
-  }
+
   function pause() {
+    steering.clear();
+    if (online) {
+      link?.send(steering.read());
+      return;
+    }
     if (!active) return;
     active = false;
-    clear();
     panel.hidden = false;
     info.textContent = 'Treino pausado';
     start.textContent = 'Continuar';
   }
-  start.onclick = () => {
-    if (sim.done) {
-      location.reload();
-      return;
-    }
-    active = true;
+  const steering = controls(
+    view.canvas,
+    view.aim,
+    () => active,
+    () => count <= 0,
+    () => {
+      if (online || !begun || local?.done) return;
+      if (active) pause();
+      else start.click();
+    },
+    pause,
+  );
+  if (local) steering.setAim(local.tanks[0].aim);
+
+  function showAction(message: string, label: string, action?: () => void) {
+    panel.hidden = false;
+    info.textContent = message;
+    start.textContent = label;
+    start.disabled = !action;
+    start.onclick = action ?? null;
+  }
+  function enter() {
     begun = true;
-    board.hidden = el('#hud').hidden = false;
+    board.hidden = hud.hidden = false;
     panel.hidden = true;
-    previous = performance.now();
-  };
+  }
+  function exitMatch() {
+    link?.stop();
+    leave?.();
+  }
+  if (online && context) {
+    el('small').textContent = 'SERRARIA / MULTIPLAYER';
+    exit.hidden = false;
+    exit.onclick = exitMatch;
+    showAction('Conectando à partida…', 'Voltar à sala', exitMatch);
+    link = followMatch(
+      context,
+      (next) => {
+        const previouslyActive = active;
+        const me = next.tanks.find(({ id }) => id === playerId);
+        view.beforeStep();
+        state.tanks = Array.from({ length: names.length });
+        for (const tank of next.tanks) {
+          if (tank.visible) state.tanks[tank.id] = tank;
+        }
+        state.shots = next.shots;
+        state.events = next.events;
+        snapshot = next;
+        received = performance.now();
+        view.effects();
+        count = next.countdown;
+        active = !next.done && !me?.eliminated && me?.connected === true;
+        if (!previouslyActive && me?.visible) steering.setAim(me.aim);
+        if (!active) steering.clear();
+        enter();
+        const { ownScore, rank } = updateHud(next.tanks, state.tanks[playerId], next.remaining, next.winners);
+        const waiting = count === 3 && next.tanks.some(({ connected }) => !connected);
+        output.textContent = next.done
+          ? ''
+          : me?.eliminated
+            ? 'Eliminado'
+            : waiting
+              ? 'Aguardando pilotos…'
+              : count > 0
+                ? String(Math.ceil(count))
+                : me?.visible && me.respawn > 0
+                  ? 'Retorno em ' + Math.ceil(me.respawn)
+                  : '';
+        if (next.done && ownScore) {
+          link?.stop();
+          const result = !next.winners.length
+            ? 'Partida cancelada'
+            : next.winners.length > 1 && next.winners.includes(playerId)
+              ? 'Primeiro lugar compartilhado'
+              : rank + 'º lugar';
+          showAction(
+            result + ' · ' + ownScore.kills + ' abates · ' + ownScore.deaths + ' mortes',
+            'Voltar à sala',
+            exitMatch,
+          );
+        }
+      },
+      (status) => {
+        active = false;
+        steering.clear();
+        if (status === 'closed') {
+          exitMatch();
+          return;
+        }
+        state.tanks = [];
+        state.shots = [];
+        state.events = [];
+        view.effects();
+        if (snapshot) updateHud(snapshot.tanks, undefined, snapshot.remaining, snapshot.winners);
+        output.textContent = '';
+        if (status === 'unavailable') {
+          showAction('A partida foi encerrada ou o ingresso expirou.', 'Voltar à sala', exitMatch);
+        } else if (!snapshot?.done) {
+          showAction('Reconectando à partida…', 'Voltar à sala', exitMatch);
+        }
+      },
+    );
+    inputTimer = window.setInterval(() => {
+      if (active && count <= 0 && !document.hidden) link?.send(steering.read());
+    }, 50);
+  } else {
+    showAction(
+      'Todos contra todos  /  5 bots  /  5 minutos ou 10 abates\n' +
+        (navigator.maxTouchPoints
+          ? 'Arraste à esquerda para dirigir e à direita para mirar e atirar.'
+          : 'WASD para dirigir  ·  Mouse para mirar e atirar  ·  P para pausar'),
+      'Iniciar treino',
+      () => {
+        active = true;
+        enter();
+        lastFrame = performance.now();
+      },
+    );
+  }
+
   el('#full').onclick = async () => {
     if (document.fullscreenElement) await document.exitFullscreen();
-    else
+    else {
       try {
         await document.documentElement.requestFullscreen();
       } catch {
         el('#full').textContent = 'Use F11 ou gire a tela';
       }
+    }
   };
   document.onfullscreenchange = () =>
     (el('#full').textContent = document.fullscreenElement ? 'Sair da tela cheia' : '⛶ Tela cheia');
-  window.onblur = pause;
-  document.onvisibilitychange = () => {
-    if (document.hidden) pause();
-  };
-  window.onkeydown = (e) => {
-    if (e.code === 'KeyP' && !e.repeat && begun && !sim.done) {
-      if (active) pause();
-      else start.click();
-    }
-    if (active) keys.add(e.code);
-  };
-  window.onkeyup = (e) => keys.delete(e.code);
-  const c = view.canvas;
-  c.onpointerdown = (e) => {
-    if (!active || e.button !== 0) return;
-    c.setPointerCapture(e.pointerId);
-    if (e.pointerType === 'mouse') {
-      pointer = { x: e.clientX, y: e.clientY };
-      input.fire = true;
-      trigger = count <= 0;
-      return;
-    }
-    const pad = document.createElement('div');
-    pad.className = 'pad';
-    pad.style.left = e.clientX + 'px';
-    pad.style.top = e.clientY + 'px';
-    document.body.append(pad);
-    pointers.set(e.pointerId, { move: e.clientX < innerWidth / 2, x: e.clientX, y: e.clientY, pad });
-  };
-  c.onpointermove = (e) => {
-    if (!active) return;
-    if (e.pointerType === 'mouse') {
-      pointer = { x: e.clientX, y: e.clientY };
-      return;
-    }
-    const p = pointers.get(e.pointerId);
-    if (!p) return;
-    const x = e.clientX - p.x,
-      z = e.clientY - p.y,
-      r = Math.hypot(x, z),
-      k = 1 / Math.max(36, r);
-    p.pad.style.setProperty('--x', 36 * x * k + 'px');
-    p.pad.style.setProperty('--y', 36 * z * k + 'px');
-    if (p.move) {
-      input.dx = x * k;
-      input.dz = z * k;
-    } else {
-      pointer = undefined;
-      input.fire = r > 9;
-      if (input.fire) input.aim = Math.atan2(x, z);
-    }
-  };
-  c.onlostpointercapture =
-    c.onpointerup =
-    c.onpointercancel =
-      (e) => {
-        const p = pointers.get(e.pointerId);
-        if (p?.move) input.dx = input.dz = 0;
-        else if (p || e.pointerType === 'mouse') input.fire = false;
-        p?.pad.remove();
-        pointers.delete(e.pointerId);
-      };
-  const axis = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
+
   function frame(now: number) {
-    requestAnimationFrame(frame);
-    const dt = Math.min(0.1, (now - previous) / 1000);
-    previous = now;
-    if (!active) return;
+    frameId = requestAnimationFrame(frame);
+    const dt = Math.max(0, Math.min(0.1, (now - lastFrame) / 1000));
+    lastFrame = now;
+    if (online) {
+      view.render(dt, Math.max(0, Math.min(1, (now - received) * 0.03)));
+      return;
+    }
+    if (!active || !local) return;
     count -= dt;
     if (count <= 0) {
-      acc += dt;
-      const dx = axis('KeyD', 'ArrowRight') - axis('KeyA', 'ArrowLeft'),
-        dz = axis('KeyS', 'ArrowDown') - axis('KeyW', 'ArrowUp');
-      while (acc >= 1 / 60 && !sim.done) {
+      accumulated += dt;
+      while (accumulated >= 1 / 60 && !local.done) {
         view.beforeStep();
-        if (pointer) input.aim = view.aim(pointer.x, pointer.y);
-        sim.step(1 / 60, {
-          dx: dx || input.dx,
-          dz: dz || input.dz,
-          fire: trigger || input.fire || keys.has('Space'),
-          aim: input.aim,
-        });
-        trigger = false;
+        local.step(1 / 60, steering.read());
         view.effects();
-        acc -= 1 / 60;
+        accumulated -= 1 / 60;
       }
     }
-    view.render(dt, acc * 60);
-    const time = Math.ceil(sim.remaining),
-      rank = 1 + sim.tanks.filter((t) => t.kills > me.kills).length;
-    el('#score').textContent =
-      Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0') + '   •   ' + rank + 'º de 6';
-    updateHud();
-    el('output').textContent =
+    view.render(dt, Math.min(1, accumulated * 60));
+    const me = local.tanks[0];
+    const { rank } = updateHud(practiceScores(), me, local.remaining, []);
+    output.textContent =
       count > 0 ? String(Math.ceil(count)) : me.respawn > 0 ? 'Retorno em ' + Math.ceil(me.respawn) : '';
-    if (sim.done) {
+    if (local.done) {
       active = false;
-      clear();
-      panel.hidden = false;
-      el('output').textContent = '';
-      info.textContent =
-        'Fim do treino · ' + rank + 'º lugar · ' + me.kills + ' abates · ' + me.deaths + ' mortes';
-      start.textContent = 'Novo treino';
-      start.onclick = () => location.reload();
+      steering.clear();
+      output.textContent = '';
+      showAction(
+        'Fim do treino · ' + rank + 'º lugar · ' + me.kills + ' abates · ' + me.deaths + ' mortes',
+        'Novo treino',
+        () => location.reload(),
+      );
     }
   }
-  view.render(0);
-  window.addEventListener('resize', () => view.render(0));
-  info.textContent =
-    'Todos contra todos  /  5 bots  /  5 minutos ou 10 abates\n' +
-    (navigator.maxTouchPoints
-      ? 'Arraste à esquerda para dirigir e à direita para mirar e atirar.'
-      : 'WASD para dirigir  ·  Mouse para mirar e atirar  ·  P para pausar');
-  start.disabled = false;
-  requestAnimationFrame(frame);
+  const redraw = () => view.render(0);
+  redraw();
+  window.addEventListener('resize', redraw);
+  frameId = requestAnimationFrame(frame);
+  window.addEventListener(
+    'pagehide',
+    () => {
+      link?.stop();
+      clearInterval(inputTimer);
+      cancelAnimationFrame(frameId);
+      window.removeEventListener('resize', redraw);
+      steering.dispose();
+      view.dispose();
+    },
+    { once: true },
+  );
 }
-void boot().catch((e) => {
-  console.error(e);
+
+void boot().catch(() => {
   info.textContent = 'Falha ao iniciar. Confira se o WebGL está ativo.';
 });
