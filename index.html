@@ -9,8 +9,24 @@
   <body>
     <aside>
       <strong>TANK <em>ARENA</em></strong
-      ><b id="score"></b><button id="full">⛶ Tela cheia</button
-      ><button id="leave" hidden>Voltar à sala</button>
+      ><b id="score"></b
+      ><button id="sound" aria-label="Som" aria-pressed="true" title="Som">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M3 9h4l5-5v16l-5-5H3z" />
+          <path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
+          <path class="muted" d="M16 9l6 6m0-6-6 6" />
+        </svg></button
+      ><button id="full">⛶ Tela cheia</button><button id="leave" hidden>Voltar à sala</button>
     </aside>
     <details id="board" hidden>
       <summary>Placar</summary>
@@ -38,6 +54,11 @@
       <small>SERRARIA / TREINO LOCAL</small>
       <h1>TANK <em>ARENA</em></h1>
       <p role="status">Preparando terreno…</p>
+      <div id="weather" role="group" aria-label="Clima do treino" hidden>
+        <button data-mode="clear" aria-pressed="true">Céu limpo</button>
+        <button data-mode="rain" aria-pressed="false">Chuva</button>
+        <button data-mode="fog" aria-pressed="false">Neblina</button>
+      </div>
       <button id="start" disabled>Iniciar treino</button>
     </main>
     <script type="module" src="./src/main.ts"></script>

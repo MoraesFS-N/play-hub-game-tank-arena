@@ -182,6 +182,34 @@ export class Sim {
     );
   }
 
+  private cover = new Map<number, { x: number; z: number }>();
+  private nextScan = new Map<number, number>();
+
+  // During reload, sample short, traversable paths into the shadow of a wall.
+  private seekCover(tank: Tank, enemy: Tank) {
+    if ((this.nextScan.get(tank.id) ?? Infinity) > this.remaining) {
+      this.nextScan.set(tank.id, this.remaining - 0.22);
+      const range = Math.min(7, tank.cooldown * 6);
+      for (let d = 2; d <= range; d += 1.5) {
+        for (let j = 0; j < 16; j++) {
+          const angle = tank.yaw + (j * Math.PI) / 8;
+          const dx = Math.sin(angle),
+            dz = Math.cos(angle);
+          const x = tank.x + dx * d,
+            z = tank.z + dz * d;
+          if (canSee(x, z, enemy) || wallDistance(tank.x, tank.z, dx, dz) <= d) continue;
+          if (
+            !this.canMove(tank, x, z, angle) ||
+            !this.canMove(tank, x - (dx * d) / 2, z - (dz * d) / 2, angle)
+          )
+            continue;
+          this.cover.set(tank.id, { x, z });
+          return;
+        }
+      }
+    }
+  }
+
   private botInput(tank: Tank): Input {
     let closest = Infinity;
     let target: Tank | undefined;
@@ -197,6 +225,18 @@ export class Sim {
     }
     if (!target) return { dx: 0, dz: 0, aim: tank.aim, fire: false };
 
+    if (tank.cooldown < 0.2) this.cover.delete(tank.id);
+    else if (visible && !this.cover.has(tank.id) && tank.cooldown > 0.4) this.seekCover(tank, target);
+    const spot = this.cover.get(tank.id);
+    if (spot) {
+      const dx = spot.x - tank.x,
+        dz = spot.z - tank.z;
+      const distance = Math.hypot(dx, dz);
+      const aim = visible ? Math.atan2(target.x - tank.x, target.z - tank.z) : tank.aim;
+      if (distance > 0.45) return { dx: dx / distance, dz: dz / distance, aim, fire: false };
+      if (!visible) return { dx: 0, dz: 0, aim, fire: false };
+      this.cover.delete(tank.id);
+    }
     const bearing = Math.atan2(target.x - tank.x, target.z - tank.z);
     let heading = bearing;
     if (visible && closest < 24) {
@@ -243,6 +283,8 @@ export class Sim {
     }
     if (bestScore === -Infinity) return;
     const yaw = Math.atan2(-best.x, -best.z);
+    this.cover.delete(tank.id);
+    this.nextScan.delete(tank.id);
     Object.assign(tank, best, { vx: 0, vz: 0, hp: 100, respawn: 0, shield: 2, cooldown: 0, yaw, aim: yaw });
   }
 

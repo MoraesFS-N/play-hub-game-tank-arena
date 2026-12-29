@@ -1,3 +1,5 @@
+import { sound } from './sound';
+import type { Weather } from './weather';
 import { isGameManifest } from '@play-hub/game-sdk';
 import { connect, type Context } from './bridge';
 import { controls } from './controls';
@@ -49,6 +51,29 @@ async function boot() {
   const state: SceneState = local ?? { tanks: [], shots: [], events: [] };
   const playerId = online ? Number(context?.playerId) : 0;
   const view = scene(state, playerId, online);
+  const audio = sound(state, playerId);
+  const soundButton = el('#sound');
+  soundButton.onclick = () => {
+    soundButton.setAttribute('aria-pressed', String(audio.toggle()));
+    soundButton.blur();
+  };
+  const weather = el('#weather');
+  if (online && context) {
+    const modes: Weather[] = ['clear', 'rain', 'fog'];
+    view.setWeather(modes[context.matchId.charCodeAt(0) % 3]);
+  } else {
+    weather.hidden = false;
+    const buttons = weather.querySelectorAll('button');
+    buttons.forEach(
+      (button) =>
+        (button.onclick = () => {
+          if (begun) return;
+          buttons.forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+          view.setWeather(button.dataset.mode as Weather);
+          view.render(0);
+        }),
+    );
+  }
   const board = document.querySelector('details')!,
     bar = document.querySelector('progress')!,
     output = el('output');
@@ -137,6 +162,7 @@ async function boot() {
       return;
     }
     if (!active) return;
+    audio.play(false);
     active = false;
     panel.hidden = false;
     info.textContent = 'Treino pausado';
@@ -164,11 +190,14 @@ async function boot() {
     start.onclick = action ?? null;
   }
   function enter() {
+    if (!begun || !online) audio.play(true);
+    weather.hidden = true;
     begun = true;
     board.hidden = hud.hidden = false;
     panel.hidden = true;
   }
   function exitMatch() {
+    audio.play(false);
     link?.stop();
     leave?.();
   }
@@ -192,6 +221,7 @@ async function boot() {
         snapshot = next;
         received = performance.now();
         view.effects();
+        audio.effects();
         count = next.countdown;
         active = !next.done && !me?.eliminated && me?.connected === true;
         if (!previouslyActive && me?.visible) steering.setAim(me.aim);
@@ -211,6 +241,7 @@ async function boot() {
                   ? 'Retorno em ' + Math.ceil(me.respawn)
                   : '';
         if (next.done && ownScore) {
+          audio.play(false);
           link?.stop();
           const result = !next.winners.length
             ? 'Partida cancelada'
@@ -232,9 +263,11 @@ async function boot() {
           return;
         }
         state.tanks = [];
+        audio.update();
         state.shots = [];
         state.events = [];
         view.effects();
+        audio.effects();
         if (snapshot) updateHud(snapshot.tanks, undefined, snapshot.remaining, snapshot.winners);
         output.textContent = '';
         if (status === 'unavailable') {
@@ -279,6 +312,7 @@ async function boot() {
     frameId = requestAnimationFrame(frame);
     const dt = Math.max(0, Math.min(0.1, (now - lastFrame) / 1000));
     lastFrame = now;
+    audio.update();
     if (online) {
       view.render(dt, Math.max(0, Math.min(1, (now - received) * 0.03)));
       return;
@@ -291,6 +325,7 @@ async function boot() {
         view.beforeStep();
         local.step(1 / 60, steering.read());
         view.effects();
+        audio.effects();
         accumulated -= 1 / 60;
       }
     }
@@ -300,6 +335,7 @@ async function boot() {
     output.textContent =
       count > 0 ? String(Math.ceil(count)) : me.respawn > 0 ? 'Retorno em ' + Math.ceil(me.respawn) : '';
     if (local.done) {
+      audio.play(false);
       active = false;
       steering.clear();
       output.textContent = '';
@@ -322,6 +358,7 @@ async function boot() {
       cancelAnimationFrame(frameId);
       window.removeEventListener('resize', redraw);
       steering.dispose();
+      audio.dispose();
       view.dispose();
     },
     { once: true },

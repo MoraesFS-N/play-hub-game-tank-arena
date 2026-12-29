@@ -130,3 +130,13 @@ it('keeps the muzzle flash in front of nearby cover', () => {
   expect(sim.events[0].x).toBeGreaterThan(-15);
   expect(sim.events[0].x).toBeLessThan(-13);
 });
+
+it('ducks behind the central wall during reload without shooting through it', () => {
+  const { sim, player, target } = duel();
+  Object.assign(player, { x: -20, z: 4.5, shield: 0 });
+  Object.assign(target, { x: 0, z: 10, cooldown: 1.45 });
+  sim.step(1, idle);
+  expect(4.5 + ((target.z - 4.5) * 7) / (target.x + 20)).toBeLessThan(6);
+  expect(target.z).toBeGreaterThan(6);
+  expect(sim.shots).toHaveLength(0);
+});

@@ -1,0 +1,58 @@
+import * as T from 'three';
+export type Weather = 'clear' | 'rain' | 'fog';
+export function sky(world: T.Scene, sun: T.DirectionalLight, floor: T.MeshStandardMaterial, haze: T.Fog) {
+  let mode: Weather = 'clear';
+  const rain = new T.BufferGeometry();
+  const data = new Float32Array(1200 * 6);
+  const pos = new T.BufferAttribute(data, 3).setUsage(T.DynamicDrawUsage);
+  rain.setAttribute('position', pos);
+  const drops = new T.LineSegments(
+    rain,
+    new T.LineBasicMaterial({ color: 0xd0eafa, transparent: true, opacity: 0.32, depthWrite: false }),
+  );
+  drops.frustumCulled = false;
+  world.add(drops);
+  for (let i = 0; i < data.length; i += 6) {
+    data[i] = Math.random() * 76 - 38;
+    data[i + 1] = Math.random() * 18;
+    data[i + 2] = Math.random() * 60 - 30;
+  }
+  function set(next: Weather) {
+    mode = next;
+    sun.color.set(next === 'clear' ? 0xffdfbc : 0xc7deff);
+    sun.intensity = next === 'clear' ? 2.45 : next === 'rain' ? 1.35 : 1.75;
+    floor.roughness = next === 'rain' ? 0.48 : 1;
+    floor.color.set(next === 'rain' ? 0xadbcc5 : 0xffffff);
+    haze.color.set(next === 'fog' ? 0xc4ced1 : 0x9eafbd);
+  }
+  function update(dt: number, x: number, z: number, scale: number, level: number, reduced: boolean) {
+    haze.near = (mode === 'fog' ? 32 : mode === 'rain' ? 38 : 47) + Math.hypot(29, 21) * (scale - 1);
+    haze.far = haze.near + (mode === 'fog' ? 28 : 44);
+    drops.visible = mode === 'rain' && !reduced;
+    if (!drops.visible) return;
+    drops.position.set(x, 0, z);
+    const count = [360, 720, 1200][level];
+    rain.setDrawRange(0, count * 2);
+    for (let i = 0; i < count * 6; i += 6) {
+      data[i] += dt * 3;
+      data[i + 1] -= dt * 19;
+      if (data[i + 1] < 0 || data[i] > 38) {
+        data[i + 1] = 18;
+        data[i] = Math.random() * 76 - 38;
+        data[i + 2] = Math.random() * 60 - 30;
+      }
+      data[i + 3] = data[i] - 0.14;
+      data[i + 4] = data[i + 1] + 0.88;
+      data[i + 5] = data[i + 2];
+    }
+    pos.needsUpdate = true;
+  }
+  return {
+    set,
+    update,
+    dispose() {
+      rain.dispose();
+      drops.material.dispose();
+    },
+  };
+}

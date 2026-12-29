@@ -275,3 +275,62 @@ progress.loading {
     padding: 3px 8px;
   }
 }
+#sound svg {
+  display: block;
+}
+#sound[aria-pressed='true'] .muted,
+#sound[aria-pressed='false'] .waves {
+  display: none;
+}
+#weather:not([hidden]) {
+  display: flex;
+  border: 1px solid #ffffff42;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 6px;
+  background: #0a100cce;
+  margin: 0 0 18px;
+}
+#weather button {
+  padding: 9px 13px;
+  background: transparent;
+  color: #eee;
+  font-size: 14px;
+}
+#weather button[aria-pressed='true'] {
+  background: #dfed7926;
+  color: #dfed79;
+  box-shadow: inset 0 0 0 1px #dfed7966;
+}
+#weather button:hover {
+  background: #ffffff25;
+}
+@media (max-width: 430px) {
+  #weather button {
+    padding: 8px 9px;
+    font-size: 13px;
+  }
+  aside {
+    gap: 5px;
+  }
+}
+@media (max-height: 500px) {
+  main {
+    padding: 60px 6vw 12px;
+    overflow: auto;
+    justify-content: safe center;
+    pointer-events: auto;
+  }
+  h1 {
+    font-size: 34px;
+  }
+  #weather:not([hidden]) {
+    margin-bottom: 8px;
+  }
+  #start {
+    padding: 9px 18px;
+  }
+}
+main:not([hidden]) ~ .label {
+  visibility: hidden;
+}

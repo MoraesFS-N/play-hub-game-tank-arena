@@ -29,3 +29,13 @@ Na arena, o clique direito e o botão central não acionam comandos do navegador
 A câmera aérea acompanha a velocidade, com orientação fixa. A suspensão visual usa a variação de velocidade para inclinar o casco e a torre, mantendo a mira independente do giro do casco. A simulação e as colisões continuam no plano original. A preferência de movimento reduzido do sistema desativa a inclinação, a antecipação da câmera e as faíscas, além de reduzir recuo e poeira.
 
 O solo gera cor, relevo e rugosidade na inicialização a partir de sementes fixas. As pilhas de madeira ocupam o espaço das coberturas existentes. As faíscas usam um lote de até 96 instâncias. A resolução interna é limitada a 2,6 milhões de pixels.
+
+### Clima, controles e desempenho
+
+Escolha céu limpo, chuva ou neblina antes de iniciar o treino. No multiplayer o identificador da partida determina o mesmo clima para todos, inclusive após reconexão. O clima afeta a apresentação. Os testes de colisão e de linha de visão continuam independentes dele.
+
+O botão de alto-falante controla motores, disparos e explosões. O navegador precisa da primeira interação para liberar o áudio. Só os veículos e eventos disponíveis ao cliente produzem sons. O modo de movimento reduzido também desliga vento e gotas animadas.
+
+As esteiras consideram deslocamento e giro do casco. A destruição usa camadas de fumaça e fragmentos com gravidade. Sob carga persistente, o jogo reduz a resolução interna e a quantidade de gotas e partículas. A recuperação exige uma janela mais longa de quadros rápidos.
+
+No treino, os bots procuram caminhos curtos até pontos fora da linha de tiro durante a recarga e voltam ao confronto quando podem disparar.
