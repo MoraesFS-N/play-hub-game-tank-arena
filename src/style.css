@@ -440,3 +440,74 @@ body:has(main:not([hidden])) aside button {
     font-size: clamp(12px, 1.45vw, 16px);
   }
 }
+#fields:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 12px;
+  width: min(355px, 42vw);
+}
+#fields button {
+  padding: 10px 12px;
+  background: #101915de;
+  border: 1px solid #fff4;
+  border-left: 4px solid var(--region);
+  color: #eee;
+  text-align: left;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#fields button:nth-child(1) {
+  --region: #91ae61;
+}
+#fields button:nth-child(2) {
+  --region: #cc7051;
+}
+#fields button:nth-child(3) {
+  --region: #dcad66;
+}
+#fields button:nth-child(4) {
+  --region: #85c1ef;
+}
+#fields button[aria-pressed='true'] {
+  background: #23301f;
+  color: #dfed79;
+  border-color: #dfed79;
+}
+#fields button:hover {
+  background: #39442e;
+}
+#field-label {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+@media (max-aspect-ratio: 8/9) {
+  #fields:not([hidden]) {
+    width: min(355px, 88vw);
+  }
+  main {
+    padding-bottom: 3vh;
+    background: linear-gradient(0deg, #07100f 20%, #07100fd9 42%, transparent 68%);
+  }
+}
+@media (max-width: 780px) {
+  #fields button {
+    padding: 8px 5px;
+    font-size: 12px;
+  }
+}
+@media (max-height: 560px) {
+  main {
+    padding-top: 12px;
+    overflow: auto;
+    pointer-events: auto;
+    justify-content: safe center;
+  }
+  main p,
+  #fields:not([hidden]) {
+    margin-bottom: 7px;
+  }
+  #fields button {
+    padding-block: 5px;
+  }
+}

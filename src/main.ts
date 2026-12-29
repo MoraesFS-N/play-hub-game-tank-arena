@@ -1,3 +1,4 @@
+import fields from './fields.json';
 import { sound } from './sound';
 import type { Weather } from './weather';
 import { isGameManifest } from '@play-hub/game-sdk';
@@ -6,7 +7,7 @@ import { controls } from './controls';
 import { followMatch } from './live';
 import type { LiveState, Score } from './live-state';
 import { scene, type SceneState } from './scene';
-import { names, reloadSeconds, Sim, type Tank } from './sim';
+import { fieldNames, names, reloadSeconds, Sim, type Tank } from './sim';
 import './style.css';
 
 const el = (selector: string) => document.querySelector<HTMLElement>(selector)!;
@@ -50,7 +51,27 @@ async function boot() {
   const local = online ? undefined : new Sim();
   const state: SceneState = local ?? { tanks: [], shots: [], events: [] };
   const playerId = online ? Number(context?.playerId) : 0;
-  const view = scene(state, playerId, online);
+  let field = 0;
+  let view = scene(state, playerId, online);
+  const picker = el('#fields');
+  const fieldTitle = el('small');
+  const fieldLabel = el('#field-label');
+  function selectField(next: number) {
+    if (field === next) return;
+    view.dispose(false);
+    field = next;
+    if (local) local.walls = fields[field];
+    view = scene(state, playerId, online, field, view.renderer);
+    fieldTitle.textContent =
+      fieldNames[field].toUpperCase() + (online ? ' / MULTIPLAYER' : ' / TREINO LOCAL');
+    fieldLabel.textContent = fieldNames[field];
+    weather.querySelector('[data-mode=rain]')!.textContent = field === 3 ? 'Nevasca' : 'Chuva';
+    if (online && context) view.setWeather(field === 3 ? 'rain' : modes[context.matchId.charCodeAt(0) % 3]);
+    else
+      for (const item of Array.from(weather.querySelectorAll('button')))
+        item.setAttribute('aria-pressed', String(item.dataset.mode === (field === 3 ? 'rain' : 'clear')));
+    view.render(0);
+  }
   const audio = sound(state, playerId);
   const soundButton = el('#sound');
   soundButton.onclick = () => {
@@ -58,10 +79,23 @@ async function boot() {
     soundButton.blur();
   };
   const weather = el('#weather');
+  const modes: Weather[] = ['clear', 'rain', 'fog'];
   if (online && context) {
-    const modes: Weather[] = ['clear', 'rain', 'fog'];
     view.setWeather(modes[context.matchId.charCodeAt(0) % 3]);
   } else {
+    picker.hidden = false;
+    fieldNames.forEach((name, index) => {
+      const button = document.createElement('button');
+      button.textContent = name;
+      button.setAttribute('aria-pressed', String(index === 0));
+      button.onclick = () => {
+        if (begun) return;
+        selectField(index);
+        for (const item of Array.from(picker.querySelectorAll('button')))
+          item.setAttribute('aria-pressed', String(button === item));
+      };
+      picker.append(button);
+    });
     weather.hidden = false;
     const buttons = weather.querySelectorAll('button');
     buttons.forEach(
@@ -172,7 +206,7 @@ async function boot() {
   }
   const steering = controls(
     view.canvas,
-    view.aim,
+    (x, y) => view.aim(x, y),
     () => active,
     () => count <= 0,
     () => {
@@ -194,6 +228,7 @@ async function boot() {
   function enter() {
     if (!begun) view.deploy();
     if (!begun || !online) audio.play(true);
+    picker.hidden = true;
     weather.hidden = true;
     begun = true;
     board.hidden = hud.hidden = false;
@@ -212,6 +247,7 @@ async function boot() {
     link = followMatch(
       context,
       (next) => {
+        selectField(next.field);
         const previouslyActive = active;
         const me = next.tanks.find(({ id }) => id === playerId);
         view.beforeStep();

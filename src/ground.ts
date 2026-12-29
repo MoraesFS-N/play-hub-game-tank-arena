@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { walls } from './sim';
+import fields from './fields.json';
 
 // Fixed noise layers keep the same patches of damp soil across matches.
 const size = 1536;
@@ -24,7 +24,8 @@ function noise(scale: number, seed: number) {
   };
 }
 
-export function ground() {
+export function ground(field: number) {
+  const walls = fields[field];
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d')!,
@@ -40,11 +41,14 @@ export function ground() {
     for (let col = 0; col < size; col++) {
       const x = col / 8 - 96,
         i = (y * size + col) * 4;
-      const r = Math.min(
-        Math.abs(x + 4 * Math.sin(z / 9)),
-        Math.abs(z - 3 * Math.sin(x / 8)),
-        Math.abs(Math.hypot(x, z) - 27),
-      );
+      const r =
+        field === 1
+          ? Math.min(Math.abs(x), Math.abs(z), Math.abs(Math.abs(x) - 20), Math.abs(Math.abs(z) - 19))
+          : Math.min(
+              Math.abs(x + 4 * Math.sin(z / 9)),
+              Math.abs(z - 3 * Math.sin(x / 8)),
+              Math.abs(Math.hypot(x, z) - 27),
+            );
       const a = broad(col, y),
         b = clumps(col, y),
         f = gravel(col, y);
@@ -57,6 +61,22 @@ export function ground() {
       data.data[i] = 147 + v - 76 * grass;
       data.data[i + 1] = 121 + v - 33 * grass;
       data.data[i + 2] = 94 + v - 41 * grass;
+      if (field === 1) {
+        const stripe = r < 0.11 && Math.abs(x + z) % 4 < 2.4;
+        const slab = grass > 0.65 && (Math.abs(x % 2) < 0.1 || Math.abs(z % 2) < 0.1);
+        const gray = 72 + grass * 50 + v * 0.64 - (slab ? 21 : 0);
+        data.data[i] = stripe ? 212 : gray;
+        data.data[i + 1] = stripe ? 169 : gray - 2;
+        data.data[i + 2] = stripe ? 80 : gray - 4;
+      } else if (field === 2) {
+        data.data[i] = 190 + v * 0.84 + grass * 23;
+        data.data[i + 1] = 137 + v + grass * 28;
+        data.data[i + 2] = 83 + v + grass * 23;
+      } else if (field === 3) {
+        data.data[i] = 147 + grass * 62 + v * 0.62;
+        data.data[i + 1] = 174 + grass * 53 + v * 0.55;
+        data.data[i + 2] = 193 + grass * 47 + v * 0.43;
+      }
       data.data[i + 3] = 255;
       // Three reads height from red and roughness from green.
       relief[i] = 128 + 45 * grass - 35 * rut + (41 * b + 29 * f + grit * 15) * (1 - wet);
@@ -66,7 +86,7 @@ export function ground() {
   }
   g.putImageData(data, 0, 0);
   // Short strokes break up the transitions between gravel, wheel ruts and grass.
-  for (let i = 0; i < 34000; i++) {
+  for (let i = 0; i < (field ? 8000 : 34000); i++) {
     const x = 395 + random() * 746,
       y = 395 + random() * 746;
     const grassy = data.data[(Math.floor(y) * size + Math.floor(x)) * 4] < 95;

@@ -4,7 +4,7 @@ import { trackOffset, treadWidth } from './hull';
 import type { Tank } from './sim';
 
 // One bounded batch for all vehicles. Multiply fades back to white (unchanged soil).
-export function tracks(world: T.Scene, count: number, only?: number) {
+export function tracks(world: T.Scene, count: number, rut: (x: number, z: number) => void, only?: number) {
   const capacity = 3072,
     lifetime = 8;
   const rubber = new T.MeshBasicMaterial({
@@ -59,6 +59,7 @@ export function tracks(world: T.Scene, count: number, only?: number) {
         for (let offset = 0.24; offset <= len; offset += 0.24) {
           prev.x += (0.24 * dx) / len;
           prev.z += (0.24 * dz) / len;
+          rut(prev.x, prev.z);
           const s = dx / len,
             c = dz / len;
           const slope = (u: number, v: number) =>

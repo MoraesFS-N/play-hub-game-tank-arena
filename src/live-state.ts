@@ -14,6 +14,7 @@ export type TankView = Score & ({ visible: false } | ({ visible: true } & Tank))
 export interface LiveState {
   type: 'state';
   tick: number;
+  field: number;
   countdown: number;
   remaining: number;
   done: boolean;
@@ -87,6 +88,8 @@ export function readLiveMessage(data: unknown): LiveState | { type: 'closed' } |
     const value: unknown = JSON.parse(data);
     if (!record(value)) return;
     if (value.type === 'closed') return { type: 'closed' };
+    const { field = 0 } = value;
+    if (!integer(field) || field >= 4) return;
     const { type, tick, countdown, remaining, done, winners, shots, events } = value;
     if (
       type !== 'state' ||
@@ -112,7 +115,7 @@ export function readLiveMessage(data: unknown): LiveState | { type: 'closed' } |
       if (!tank || tanks.some(({ id }) => tank.id === id)) return;
       tanks.push(tank);
     }
-    return { type, tick, countdown, remaining, done, winners, tanks, shots, events };
+    return { type, field, tick, countdown, remaining, done, winners, tanks, shots, events };
   } catch {
     return;
   }

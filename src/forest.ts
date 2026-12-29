@@ -2,7 +2,7 @@ import * as T from 'three';
 import { elevation } from './relief';
 
 // Draw a crown from individual boughs, then reuse it across tiers of instanced firs.
-export function forest(world: T.Scene, wind: { value: number }) {
+export function forest(world: T.Scene, wind: { value: number }, snow = false) {
   let seed = 41352;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const canvas = document.createElement('canvas');
@@ -101,7 +101,10 @@ export function forest(world: T.Scene, wind: { value: number }) {
       marker.scale.set(radius, h * 0.17, radius);
       marker.updateMatrix();
       trees.setMatrixAt(i * layers + k, marker.matrix);
-      trees.setColorAt(i * layers + k, color.set(0x769662).multiplyScalar(tint * (0.29 + k * 0.15)));
+      trees.setColorAt(
+        i * layers + k,
+        color.set(snow ? 0xc7dfed : 0x769662).multiplyScalar(tint * (0.29 + k * 0.15)),
+      );
     }
   }
   trees.castShadow = trees.receiveShadow = true;

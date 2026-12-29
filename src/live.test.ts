@@ -32,6 +32,7 @@ const visible = {
 };
 const frame = (tick: number) => ({
   type: 'state',
+  field: 0,
   tick,
   countdown: 0,
   remaining: 300,
@@ -137,4 +138,13 @@ it('autentica, envia a entrada, reconecta com ingresso novo e para ao fechar a p
   expect(status).toHaveBeenLastCalledWith('closed');
   await vi.advanceTimersByTimeAsync(10_000);
   expect(sockets).toHaveLength(2);
+});
+
+it('accepts the four server maps, defaults legacy frames to Serraria and rejects unknown maps', () => {
+  for (const field of [0, 1, 2, 3, undefined]) {
+    const state = readLiveMessage(JSON.stringify({ ...frame(0), field }));
+    expect(state?.type === 'state' && state.field).toBe(field ?? 0);
+  }
+  for (const field of [-1, 4, 1.5, '0'])
+    expect(readLiveMessage(JSON.stringify({ ...frame(0), field }))).toBeUndefined();
 });

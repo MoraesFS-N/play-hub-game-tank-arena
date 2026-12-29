@@ -1,6 +1,9 @@
-import { surfaces } from './materials';
+import fields from './fields.json';
+import { border, cover, wrecks } from './scenery';
+import { wildlife } from './wildlife';
+import { surfaces, deposits } from './materials';
 import { forest } from './forest';
-import { drape, elevation, footing, terrainMesh } from './relief';
+import { imprint, drape, elevation, footing, terrainMesh } from './relief';
 import { belts, weatherArmor, wornPaint } from './armor';
 import { Quality } from './quality';
 import { sky } from './weather';
@@ -10,7 +13,7 @@ import { tracks } from './tracks';
 import { fitHull, trackOffset, trackLength } from './hull';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { reloadSeconds, names, walls, type SimEvent, type Tank } from './sim';
+import { reloadSeconds, names, type SimEvent, type Tank } from './sim';
 
 type SceneTank = Tank & { name?: string };
 export interface SceneState {
@@ -24,8 +27,14 @@ function lerpAngle(from: number, to: number, alpha: number) {
   return from + Math.atan2(Math.sin(delta), Math.cos(delta)) * alpha;
 }
 
-export function scene(state: SceneState, playerId = 0, online = false) {
-  const renderer = new T.WebGLRenderer({ antialias: true });
+export function scene(
+  state: SceneState,
+  playerId = 0,
+  online = false,
+  field = 0,
+  renderer = new T.WebGLRenderer({ antialias: true }),
+) {
+  const walls = fields[field];
   const canvas = renderer.domElement;
   document.body.prepend(canvas);
   renderer.shadowMap.enabled = true;
@@ -46,14 +55,17 @@ export function scene(state: SceneState, playerId = 0, online = false) {
   const bounce = new T.DirectionalLight(0xffefd4, 0.98);
   bounce.position.set(16, 9, 25);
   world.add(bounce);
-  const floor = new T.Mesh(terrainMesh(), ground());
+  const floor = new T.Mesh(terrainMesh(walls, field), ground(field));
 
-  const materials = surfaces(floor.material);
+  const wind = { value: 0 };
+  floor.material.vertexColors = true;
+  const materials = surfaces(floor.material, wind, field);
+  const fauna = wildlife(world, field);
+  world.add(assembly((part) => border(part, field)));
   floor.receiveShadow = true;
   world.add(floor);
-  const weather = sky(world, sun, floor.material, haze);
+  const weather = sky(world, sun, floor.material, haze, field);
   const quality = new Quality();
-  const wind = { value: 0 };
   // Bake fixed parts together so each assembly needs just one draw call.
   function assembly(
     draw: (
@@ -81,6 +93,7 @@ export function scene(state: SceneState, playerId = 0, online = false) {
   world.add(
     assembly((part) => {
       walls.forEach(({ x, z, w, d }, i) => {
+        if (cover(part, field, i)) return;
         // Timber stockpiles share the exact footprint of their solid cover.
         if (i === 3 || i === 6 || i === 4) {
           part(box(w, 1.35, d), 0x44372d, x, 0.68, z);
@@ -141,7 +154,7 @@ export function scene(state: SceneState, playerId = 0, online = false) {
       });
     }),
   );
-  const releaseForest = forest(world, wind);
+  const releaseForest = field === 0 || field === 3 ? forest(world, wind, field === 3) : () => {};
   // Posts sit outside the driveable square and follow the embankment.
   world.add(
     assembly((part) => {
@@ -174,6 +187,7 @@ export function scene(state: SceneState, playerId = 0, online = false) {
   const shadeMap = new T.CanvasTexture(shadeCanvas);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const paintMap = wornPaint();
+  const soilTint = new T.Color([0x75522e, 0x827465, 0xc89454, 0xceebff][field]);
   const tanks = names.map((name, id) => {
     const mine = id === playerId;
     const paint = [0x74874e, 0x93543b, 0x536467, 0x947848, 0x756455, 0x596044][id];
@@ -301,6 +315,7 @@ export function scene(state: SceneState, playerId = 0, online = false) {
       chassis,
       contact,
       tracks,
+      soil: deposits(hull.material, soilTint),
       suspension: new Suspension(),
       turret,
       label,
@@ -414,19 +429,34 @@ export function scene(state: SceneState, playerId = 0, online = false) {
     );
     sprite.visible = false;
     world.add(sprite);
-    return { sprite, life: 0, smoke: false, blast: false, owner: undefined as number | undefined };
+    return {
+      sprite,
+      vx: 0,
+      vz: 0,
+      ambient: false,
+      life: 0,
+      smoke: false,
+      blast: false,
+      owner: undefined as number | undefined,
+    };
   });
   let cloudIndex = 0;
   function puff(x: number, y: number, z: number, smoke: boolean, owner?: number) {
     const f = clouds[cloudIndex++ % clouds.length];
     f.life = 1;
+    f.vx = f.vz = 0;
+    f.ambient = false;
     f.smoke = smoke;
     f.sprite.material.rotation = Math.random() * Math.PI * 2;
     f.blast = false;
     f.owner = owner;
     f.sprite.position.set(x, y + elevation(x, z), z);
     f.sprite.material.color.set(
-      smoke ? (owner !== undefined && (state.tanks[owner]?.hp ?? 100) < 50 ? 0x171819 : 0x534e48) : 0xbda57b,
+      smoke
+        ? owner !== undefined && (state.tanks[owner]?.hp ?? 100) < 50
+          ? 0x171819
+          : 0x534e48
+        : [0xbda57b, 0x958e88, 0xe3ad6d, 0xe5f6ff][field],
     );
   }
   let slot = 0;
@@ -437,7 +467,20 @@ export function scene(state: SceneState, playerId = 0, online = false) {
       f.age = 0;
       f.flash = e.type === 'fire';
       if (f.flash) puff(e.x, 1.58, e.z, true);
-      else burst(e);
+      else {
+        burst(e);
+        const large = e.type === 'death';
+        imprint(floor.geometry, e.x, e.z, large ? 3 : 1.32, large ? 0.4 : 0.14, true);
+        const count = reduceMotion.matches ? 0 : large ? 18 : 8;
+        for (let j = 0; j < count; j++) {
+          const a = (j * 2 * Math.PI) / count;
+          puff(e.x + 0.55 * Math.sin(a), 0.18, e.z + 0.55 * Math.cos(a), false);
+          const wave = clouds[(cloudIndex - 1) % clouds.length];
+          wave.vx = Math.sin(a) * (large ? 11 : 6);
+          wave.vz = Math.cos(a) * (large ? 11 : 6);
+        }
+      }
+      if (f.flash && !reduceMotion.matches) fauna.scatter(e.x, e.z);
       if (e.type === 'death') {
         // Layer hot cores and cooling smoke at separate depths around the wreck.
         const layers = reduceMotion.matches ? 3 : 6 + quality.level * 3;
@@ -485,7 +528,13 @@ export function scene(state: SceneState, playerId = 0, online = false) {
     }
     return pos && me ? Math.atan2(pos.x - me.x, pos.z - me.z) : (me?.aim ?? 0);
   }
-  const trails = tracks(world, tanks.length, online ? playerId : undefined);
+  let smokeDelay = 0;
+  const trails = tracks(
+    world,
+    tanks.length,
+    (x, z) => imprint(floor.geometry, x, z, 0.48, 0.027, false),
+    online ? playerId : undefined,
+  );
   let last: SceneState['tanks'] = [];
   function beforeStep() {
     last = state.tanks.map((t) => t && { ...t });
@@ -496,6 +545,13 @@ export function scene(state: SceneState, playerId = 0, online = false) {
     z = 0;
   function render(dt: number, alpha = 1) {
     trails.fade(dt);
+    if (!reduceMotion.matches && (smokeDelay -= dt) <= 0) {
+      smokeDelay = 0.32;
+      for (const [wx, wz] of wrecks) {
+        puff(wx, 1.8, wz, true);
+        clouds[(cloudIndex - 1) % clouds.length].ambient = true;
+      }
+    }
     const poses = state.tanks.map((t, i) => {
       const from = last[i];
       if (!from?.hp || !t?.hp) return t;
@@ -510,6 +566,7 @@ export function scene(state: SceneState, playerId = 0, online = false) {
     });
     const me = poses[playerId];
     if (preview && me) poses[playerId] = { ...me, x: camera.aspect < 0.89 ? -17 : -9, z: -34 };
+    fauna.update(dt, poses, reduceMotion.matches);
     if (me) {
       const lead = reduceMotion.matches ? 0 : 0.14;
       const weight = follow && !reduceMotion.matches ? 1 - Math.exp(-dt * 10) : 1;
@@ -558,10 +615,14 @@ export function scene(state: SceneState, playerId = 0, online = false) {
         label.style.removeProperty('--hp');
         return;
       }
+      if (!group.visible) model.soil.value = 0;
+      if (!preview) model.soil.value = Math.min(1, model.soil.value + (dt * Math.hypot(t.vx, t.vz)) / 85);
+
       model.tracks.update(t, dt);
       const groundPose = footing(t.x, t.z, t.yaw);
       const base = groundPose.y - 0.025;
       if (
+        group.position.y !== base ||
         !group.visible ||
         group.position.x !== t.x ||
         group.position.z !== t.z ||
@@ -662,9 +723,18 @@ export function scene(state: SceneState, playerId = 0, online = false) {
     }
     for (const f of clouds) {
       if (online && f.owner !== undefined && !state.tanks[f.owner]) f.life = 0;
-      f.life -= dt * (f.smoke ? 0.78 : 1.65);
+      f.life -= dt * (f.ambient ? 0.28 : f.smoke ? 0.78 : 1.65);
       f.sprite.visible = f.life > 0;
       if (!f.sprite.visible) continue;
+      if (f.vx || f.vz) {
+        const pos = f.sprite.position;
+        pos.x += dt * f.vx * f.life;
+        pos.z += dt * f.vz * f.life;
+        pos.y = elevation(pos.x, pos.z) + 0.2 + (1 - f.life) * 0.55;
+        f.sprite.scale.setScalar(1.1 + (1 - f.life) * 1.6);
+        f.sprite.material.opacity = f.life * 0.68;
+        continue;
+      }
       f.sprite.material.rotation += dt * 0.38;
       if (f.blast) {
         f.sprite.material.color.set(
@@ -676,6 +746,13 @@ export function scene(state: SceneState, playerId = 0, online = false) {
         f.sprite.position.y += dt * 2.2;
         continue;
       }
+      if (f.ambient) {
+        f.sprite.material.opacity = 0.62 * f.life;
+        f.sprite.position.x += dt * 0.68;
+        f.sprite.position.y += dt * 1.76;
+        f.sprite.scale.setScalar(1.2 + 3.8 * (1 - f.life));
+        continue;
+      }
       f.sprite.material.opacity = f.life * (f.smoke ? 0.82 : 0.42);
       f.sprite.scale.setScalar((1.35 - f.life) * 2.25);
       f.sprite.position.x += dt * 0.52;
@@ -684,7 +761,7 @@ export function scene(state: SceneState, playerId = 0, online = false) {
     renderer.render(world, camera);
     flash.intensity *= Math.exp(-dt * 16);
   }
-  function dispose() {
+  function dispose(final = true) {
     window.removeEventListener('resize', resize);
     for (const { label } of tanks) label.remove();
     world.traverse((object) => {
@@ -705,14 +782,17 @@ export function scene(state: SceneState, playerId = 0, online = false) {
     glowMap.dispose();
     cloudMap.dispose();
     sun.shadow.dispose();
-    renderer.dispose();
-    canvas.remove();
+    if (final) {
+      renderer.dispose();
+      canvas.remove();
+    }
   }
   return {
     deploy() {
       preview = false;
       follow = false;
     },
+    renderer,
     setWeather: weather.set,
     beforeStep,
     render,

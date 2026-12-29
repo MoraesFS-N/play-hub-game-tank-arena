@@ -47,3 +47,18 @@ A malha tem amostras a cada 0,5 unidade. A mira, o apoio do casco, os rastros e 
 O solo e a pintura procedurais continuam disponíveis durante o carregamento dos mapas locais. Usamos [Grass Path 2](https://polyhaven.com/a/grass_path_2) para a cor e as normais do terreno e [Rusty Metal 02](https://polyhaven.com/a/rusty_metal_02) para as normais e a rugosidade da blindagem. Os quatro JPEGs de 1K em `public/textures` são [CC0 do Poly Haven](https://polyhaven.com/license). A fonte Barlow Condensed é distribuída com sua licença OFL em `public/barlow-license.txt`.
 
 Uma luz pontual compartilhada ilumina superfícies próximas ao disparo ou impacto mais intenso. Fumaça, poeira e clarões reutilizam partículas. O modo de movimento reduzido desativa a luz de explosão e a oscilação da câmera de abertura.
+
+### Mapas e marcas de combate
+
+No treino, selecione o mapa antes de iniciar. No multiplayer, o servidor define o índice `field` no início e o envia em cada snapshot. Clientes atualizados usam a Serraria se o servidor antigo omitir esse campo. Atualize o portal antes da API para manter as coberturas sincronizadas.
+
+| Índice | Mapa | Cobertura |
+| --- | --- | --- |
+| 0 | Serraria | Toras e contêineres |
+| 1 | Zona Zero | Ruínas entre avenidas asfaltadas |
+| 2 | Fronteira | Fortificações no deserto |
+| 3 | Inverno Vermelho | Abrigos congelados, gelo e nevasca |
+
+Os retângulos sólidos de `src/fields.json` usam centro x/z, largura w e profundidade d. A cópia da API é `src/main/resources/tank-fields.json`. Mantenha a ordem e as dimensões idênticas. Os destroços ficam fora da área de circulação.
+
+Cada treino começa com a malha limpa. Esteiras compactam até 0,085 unidade e impactos deixam crateras e marcas de queimadura até o fim da sessão. A deformação usa a mesma superfície da suspensão. Os limites, tiros e colisões são planos. A sujeira varia com a distância e o mapa. Vegetação, pássaros, sombras e poeira são efeitos locais. No online só o próprio veículo deixa sulcos, e só os eventos recebidos geram crateras. Recarregar a página limpa o histórico visual.
