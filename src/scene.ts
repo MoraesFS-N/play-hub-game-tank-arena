@@ -1,3 +1,4 @@
+import { attackerOf, particleMask } from './visibility';
 import { battlefield } from './battlefield';
 import type { Combat } from './combat';
 import { breakables } from './breakables';
@@ -511,6 +512,7 @@ export function scene(
     );
   }
   const battle = battlefield(world, field, cloudMap, glowMap, tanks[playerId].turret, fauna.burn);
+  const mask = particleMask(world);
   let rotation = 0;
   let slot = 0;
   function effects() {
@@ -520,8 +522,10 @@ export function scene(
       const f = fx[slot++ % fx.length];
       f.age = 0;
       f.flash = e.type === 'fire';
-      if (f.flash) puff(e.x, 1.58, e.z, true);
-      else {
+      if (f.flash) {
+        puff(e.x, 1.58, e.z, true);
+        clouds[(cloudIndex - 1) % clouds.length].life = 0.62;
+      } else {
         burst(e);
         const large = e.type === 'death';
         imprint(floor.geometry, e.x, e.z, large ? 3 : 1.32, large ? 0.4 : 0.14, true);
@@ -549,7 +553,7 @@ export function scene(
       }
       f.size = e.type === 'death' ? 3 : e.type === 'hit' ? 1 : 0.52;
       f.m.position.set(e.x, 1.5 + elevation(e.x, e.z), e.z);
-      const energy = e.type === 'death' ? 210 : e.type === 'fire' ? 64 : 32;
+      const energy = e.type === 'death' ? 210 : e.type === 'fire' ? 32 : 24;
       if (!reduceMotion.matches && energy >= flash.intensity) {
         flash.position.copy(f.m.position);
         flash.intensity = energy;
@@ -595,6 +599,7 @@ export function scene(
   }
   let preview = !online;
   let follow = false;
+  let spectating = false;
   let x = 0,
     z = 0;
   function render(dt: number, alpha = 1) {
@@ -620,8 +625,8 @@ export function scene(
     });
     battle.update(dt, state.combat, wind.value, reduceMotion.matches);
     const own = poses[playerId];
-    const kill = state.combat?.feed.at(-1);
-    const killer = kill?.victim === playerId ? poses[kill.attacker] : undefined;
+    const attacker = own?.respawn && state.combat ? attackerOf(state.combat.feed, playerId) : undefined;
+    const killer = attacker === undefined ? undefined : poses[attacker];
     const me =
       own?.respawn && killer?.hp && !reduceMotion.matches && (!state.visible || state.visible(killer))
         ? killer
@@ -633,6 +638,8 @@ export function scene(
         for (let k = 0; k < 5; k++) puff(x + Math.sin(k) * 0.6, 0.54, z + Math.cos(k) * 0.6, false);
       });
     if (me) {
+      if (spectating && own?.hp) follow = false;
+      spectating = !!own?.respawn;
       const lead = reduceMotion.matches ? 0 : 0.14;
       const weight = follow && !reduceMotion.matches ? 1 - Math.exp(-dt * 10) : 1;
       x = T.MathUtils.lerp(x, T.MathUtils.clamp(me.x + lead * me.vx, -31, 31), weight);
@@ -840,6 +847,7 @@ export function scene(
       f.sprite.position.x += dt * 0.52;
       f.sprite.position.y += dt * (f.smoke ? 2.5 : 0.62);
     }
+    mask(camera, canvas, !preview && own?.hp ? tanks[playerId].group.position : undefined);
     renderer.render(world, camera);
     flash.intensity *= Math.exp(-dt * 16);
   }

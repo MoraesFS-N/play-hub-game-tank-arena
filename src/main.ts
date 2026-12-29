@@ -258,7 +258,7 @@ async function boot() {
     const ownScore = scores.find(({ id }) => id === playerId);
     if (me?.cooldown && me.cooldown > reloadSeconds) duration = 2;
     else if (!me?.cooldown) duration = reloadSeconds;
-    instrumentsUpdate(me, duration);
+    instrumentsUpdate(me, duration, combat.hits);
     dash.update(
       combat,
       local ? local.tanks.map((t) => (local.visible(t) ? t : undefined)) : state.tanks,

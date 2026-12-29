@@ -824,3 +824,12 @@ body:has(#garage:not([hidden])) canvas {
 main:has(#compare) {
   touch-action: pan-y;
 }
+#sight span {
+  position: absolute;
+  inset: 7px;
+  opacity: 0;
+  background:
+    linear-gradient(45deg, transparent 45%, #fffab2 46% 54%, transparent 55%),
+    linear-gradient(-45deg, transparent 45%, #fffab2 46% 54%, transparent 55%);
+  mask: radial-gradient(circle, transparent 4px, black 5px);
+}

@@ -2,6 +2,9 @@ import type { Tank } from './sim';
 export function instruments() {
   const notice = document.querySelector<HTMLElement>('#notice')!,
     sight = document.querySelector<HTMLElement>('#sight')!;
+  const marker = document.createElement('span');
+  sight.append(marker);
+  let lastHits: number | undefined;
   let hp: number | undefined,
     kills: number | undefined,
     timeout = 0;
@@ -11,11 +14,16 @@ export function instruments() {
     sight.style.top = e.clientY + 'px';
     sight.hidden = !(e.target instanceof HTMLCanvasElement);
   });
-  return (tank: Tank | undefined, duration = 1.5) => {
+  return (tank: Tank | undefined, duration = 1.5, hits = 0) => {
     if (!tank) {
-      hp = kills = undefined;
+      hp = kills = lastHits = undefined;
       return;
     }
+    if (lastHits !== undefined && hits > lastHits && !sight.hidden) {
+      marker.getAnimations().forEach((animation) => animation.cancel());
+      marker.animate([{ opacity: 1 }, { opacity: 1, offset: 0.42 }, { opacity: 0 }], 260);
+    }
+    lastHits = hits;
     const damage = hp !== undefined && tank.hp < hp;
     const frag = kills !== undefined && tank.kills > kills;
     if (damage || frag) {

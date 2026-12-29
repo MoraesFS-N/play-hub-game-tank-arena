@@ -26,3 +26,14 @@ it('restores health and clears a breakdown only once per kit', () => {
   expect(sim.combat.fault).toBe(0);
   expect(sim.combat.kits).toHaveLength(3);
 });
+
+import { attackerOf } from './visibility';
+it('keeps the death camera on the last personal attacker during concurrent kills', () => {
+  const feed = [
+    { attacker: 0, victim: 1 },
+    { attacker: 2, victim: 1 },
+    { attacker: 1, victim: 3 },
+  ];
+  expect(attackerOf(feed, 1)).toBe(2);
+  expect(attackerOf(feed, 0)).toBeUndefined();
+});

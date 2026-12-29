@@ -31,7 +31,7 @@ export function battlefield(
   });
   const haze = Array.from({ length: 36 }, () => {
     const s = new T.Sprite(
-      new T.SpriteMaterial({ map: cloud, color: 0xcad0ca, depthWrite: false, opacity: 0.94 }),
+      new T.SpriteMaterial({ map: cloud, color: 0xcad0ca, depthWrite: false, opacity: 0.64 }),
     );
     s.scale.setScalar(6.7);
     world.add(s);

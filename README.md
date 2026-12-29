@@ -79,3 +79,5 @@ No treino, arraste a cena para girar a câmera e clique no modelo para comparar 
 - O radar respeita visibilidade. A câmera acompanha o autor da eliminação quando visível. O painel registra sequências e estatísticas pessoais.
 
 Fogo, lama, reflexos aproximados, painéis quebrados e torres projetadas são efeitos locais. O ciclo de luz e intensidade atmosférica preserva o clima base da partida.
+
+Na partida, fumaça e clarões perdem opacidade sobre o próprio tanque vivo. A mira do mouse pisca ao receber um novo acerto confirmado. Para testar, dispare enquanto ativa a fumaça e confira a silhueta durante o recuo. Uma eliminação de terceiros não deve interromper a câmera de retorno.
