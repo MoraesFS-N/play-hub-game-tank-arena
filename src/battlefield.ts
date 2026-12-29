@@ -37,6 +37,7 @@ export function battlefield(
     world.add(s);
     return s;
   });
+  const burntSteel = new T.MeshStandardMaterial({ color: 0x36342f, roughness: 0.92 });
   const fires = Array.from({ length: 6 }, () => {
     const flames = Array.from({ length: 10 }, () => {
       const s = new T.Sprite(
@@ -46,7 +47,7 @@ export function battlefield(
       world.add(s);
       return s;
     });
-    const turret = new T.Mesh(head.geometry, head.material);
+    const turret = new T.Mesh(head.geometry, burntSteel);
     turret.visible = false;
     world.add(turret);
     return { age: 10, x: 0, z: 0, flames, turret };

@@ -1,6 +1,6 @@
 import { camouflage } from './livery';
-import { plating } from './plating';
-import { attackerOf, particleMask } from './visibility';
+import { plating, crown } from './plating';
+import { attackerOf, particleMask, protectChassis, horizontalLimit } from './visibility';
 import { battlefield } from './battlefield';
 import type { Combat } from './combat';
 import { breakables } from './breakables';
@@ -251,7 +251,7 @@ export function scene(
       for (let j = 0; j < 3; j++)
         p(new T.CylinderGeometry(0.157, 0.157, 0.07, 10), 0x867f69, 0, 1.58, 1.7 + j * 0.4, Math.PI / 2);
       p(box(0.7, 0.035, 0.05), 0xa6a086, 0, 1.77, -1.05);
-      p(new T.CylinderGeometry(0.78, 1, 0.68, 8), paint, 0, 1.53, 0);
+      p(new T.CylinderGeometry(0.67, 0.79, 0.68, 12), paint, 0, 1.53, 0);
       p(new T.CylinderGeometry(0.38, 0.4, 0.15, 12), 0x33362a, -0.2, 1.94, -0.14);
       p(new T.CylinderGeometry(0.3, 0.32, 0.06, 12), paint, -0.2, 2.03, -0.14);
       p(box(0.23, 0.13, 0.14), 0x151b18, -0.2, 2.1, 0.05);
@@ -324,63 +324,63 @@ export function scene(
       chassis.add(part);
       return part;
     });
-    const kit = mine
-      ? Array.from({ length: 6 }, (_, i) => {
-          const accessory = assembly((p) => {
-            if (i === 0 || i === 4) {
-              // Broad bustle and open storage rails on heavier turret profiles.
-              const rear = i === 4 ? -1.36 : -1.19;
-              p(box(1.65, 0.36, 0.67), paint, 0, 1.55, rear + 0.27);
-              for (const y of [1.58, 1.74]) p(box(1.82, 0.036, 0.038), 0x383a33, 0, y, rear - 0.14);
-              for (let j = -2; j <= 2; j++) p(box(0.04, 0.31, 0.04), 0x383a33, 0.435 * j, 1.62, rear - 0.14);
+    const kit = Array.from({ length: mine ? 6 : 1 }, (_, index) => {
+      const i = mine ? index : id;
+      const accessory = assembly((p) => {
+        crown(p, i, paint);
+        if (i === 0 || i === 4) {
+          // Broad bustle and open storage rails on heavier turret profiles.
+          const rear = i === 4 ? -1.36 : -1.19;
+          p(box(1.65, 0.36, 0.67), paint, 0, 1.55, rear + 0.27);
+          for (const y of [1.58, 1.74]) p(box(1.82, 0.036, 0.038), 0x383a33, 0, y, rear - 0.14);
+          for (let j = -2; j <= 2; j++) p(box(0.04, 0.31, 0.04), 0x383a33, 0.435 * j, 1.62, rear - 0.14);
+        }
+        if (i === 4 || i === 5)
+          for (const side of [-1, 1]) {
+            const heavy = i === 4;
+            p(
+              box(heavy ? 0.49 : 0.35, heavy ? 0.48 : 0.32, heavy ? 1.41 : 1.17).rotateY(-side * 0.16),
+              paint,
+              side * 0.85,
+              1.57,
+              -0.11,
+              0.07,
+            );
+            for (let j = 0; j < 3; j++)
+              p(
+                new T.CylinderGeometry(0.06, 0.06, 0.3, 8),
+                0x343531,
+                side * (heavy ? 1.07 : 0.94),
+                1.78,
+                -0.57 + j * 0.17,
+                0.62,
+              );
+          }
+        if (i === 2)
+          for (const side of [-1, 1]) {
+            for (let j = 0; j < 4; j++) {
+              const a = side * (0.35 + j * 0.35);
+              p(box(0.3, 0.26, 0.18).rotateY(a), paint, Math.sin(a) * 0.9, 1.55, Math.cos(a) * 0.9);
             }
-            if (i === 4 || i === 5)
-              for (const side of [-1, 1]) {
-                const heavy = i === 4;
-                p(
-                  box(heavy ? 0.49 : 0.35, heavy ? 0.48 : 0.32, heavy ? 1.41 : 1.17).rotateY(-side * 0.16),
-                  paint,
-                  side * 0.85,
-                  1.57,
-                  -0.11,
-                  0.07,
-                );
-                for (let j = 0; j < 3; j++)
-                  p(
-                    new T.CylinderGeometry(0.06, 0.06, 0.3, 8),
-                    0x343531,
-                    side * (heavy ? 1.07 : 0.94),
-                    1.78,
-                    -0.57 + j * 0.17,
-                    0.62,
-                  );
-              }
-            if (i === 2)
-              for (const side of [-1, 1]) {
-                for (let j = 0; j < 4; j++) {
-                  const a = side * (0.35 + j * 0.35);
-                  p(box(0.3, 0.26, 0.18).rotateY(a), paint, Math.sin(a) * 0.9, 1.55, Math.cos(a) * 0.9);
-                }
-              }
-            if (i === 2 || i === 4) {
-              p(box(0.14, 0.42, 0.13), 0x333735, 0.25, 2.12, -0.28);
-              p(box(0.18, 0.17, 0.55), 0x3d412d, 0.25, 2.35, -0.2);
-              p(new T.CylinderGeometry(0.032, 0.032, 0.75, 8), 0x212325, 0.25, 2.35, 0.35, Math.PI / 2);
-            }
-            for (const side of [-1, 1]) {
-              if (i === 0 || i === 3)
-                for (let j = 0; j < 4; j++)
-                  p(box(0.17, 0.43, 0.32), paint, side * 0.99, 1.55, j * 0.34 - 0.55, 0.12);
-              if (i === 1 || i === 5)
-                p(box(0.53, 0.33, 0.72).rotateY(-side * 0.38), paint, side * 0.56, 1.55, 0.63, 0.26);
-            }
-          });
-          weatherArmor(accessory, paintMap);
-          camo.bind(accessory, paint);
-          turret.add(accessory);
-          return accessory;
-        })
-      : [];
+          }
+        if (i === 2 || i === 4) {
+          p(box(0.14, 0.42, 0.13), 0x333735, 0.25, 2.12, -0.28);
+          p(box(0.18, 0.17, 0.55), 0x3d412d, 0.25, 2.35, -0.2);
+          p(new T.CylinderGeometry(0.032, 0.032, 0.75, 8), 0x212325, 0.25, 2.35, 0.35, Math.PI / 2);
+        }
+        for (const side of [-1, 1]) {
+          if (i === 0 || i === 3)
+            for (let j = 0; j < 4; j++)
+              p(box(0.17, 0.43, 0.32), paint, side * 0.99, 1.55, j * 0.34 - 0.55, 0.12);
+          if (i === 1 || i === 5)
+            p(box(0.53, 0.33, 0.72).rotateY(-side * 0.38), paint, side * 0.56, 1.55, 0.63, 0.26);
+        }
+      });
+      weatherArmor(accessory, paintMap);
+      if (mine) camo.bind(accessory, paint);
+      turret.add(accessory);
+      return accessory;
+    });
     const choose = (n: number, livery = 0) => {
       camo.select(livery);
       plates.forEach((part, i) => (part.visible = i === n));
@@ -418,6 +418,7 @@ export function scene(
       recoil: 0,
     };
   });
+  const protect = protectChassis(tanks[playerId].chassis);
   const shots = new T.InstancedMesh(
     new T.SphereGeometry(0.18, 8, 6),
     new T.MeshBasicMaterial({ color: 0xffeb90 }),
@@ -683,8 +684,9 @@ export function scene(
       if (spectating && own?.hp) follow = false;
       spectating = !!own?.respawn;
       const lead = reduceMotion.matches ? 0 : 0.14;
+      const limitX = horizontalLimit(camera.aspect);
       const weight = follow && !reduceMotion.matches ? 1 - Math.exp(-dt * 10) : 1;
-      x = T.MathUtils.lerp(x, T.MathUtils.clamp(me.x + lead * me.vx, -31, 31), weight);
+      x = T.MathUtils.lerp(x, T.MathUtils.clamp(me.x + lead * me.vx, -limitX, limitX), weight);
       z = T.MathUtils.lerp(z, T.MathUtils.clamp(me.z + lead * me.vz, -31, 31), weight);
       follow = !!me.hp;
     } else {
@@ -889,6 +891,7 @@ export function scene(
       f.sprite.position.x += dt * 0.52;
       f.sprite.position.y += dt * (f.smoke ? 2.5 : 0.62);
     }
+    protect(!preview && !!own?.hp);
     mask(camera, canvas, !preview && own?.hp ? tanks[playerId].group.position : undefined);
     renderer.render(world, camera);
     flash.intensity *= Math.exp(-dt * 16);

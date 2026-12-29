@@ -85,3 +85,5 @@ Na partida, fumaça e clarões perdem opacidade sobre o próprio tanque vivo. A 
 ### Camuflagem
 
 Na garagem, escolha Original, Mata, Deserto, Ártica, Urbana ou Basalto. O navegador guarda a pintura em `tank-camo`, separada do modelo em `tank-paint`. Durante a contagem online a seleção também fica disponível. É uma preferência visual local, sem transmissão aos demais jogadores. Os seis conjuntos de placas e acessórios preservam a geometria de colisão.
+
+O casco local usa prioridade de profundidade durante o jogo para permanecer visível sob copas e telhados. A câmera acompanha mais de perto os limites laterais em telas estreitas. A visibilidade dos oponentes continua seguindo a projeção do servidor e a linha de visão no treino. Para conferir, percorra a borda sul da Serraria com o tanque vivo, ative a fumaça e verifique o retorno após uma eliminação.

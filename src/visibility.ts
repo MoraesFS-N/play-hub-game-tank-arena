@@ -40,3 +40,27 @@ export function particleMask(world: T.Scene) {
     hull.set(((point.x + 1) * canvas.width) / 2, ((point.y + 1) * canvas.height) / 2, pixels);
   };
 }
+
+// Only the local chassis gets a depth bias. A constant shift keeps its parts
+// depth-tested against each other without moving geometry or changing aim.
+export function protectChassis(chassis: T.Group) {
+  const materials = new Set<T.Material>();
+  chassis.traverse((object) => {
+    if (!(object instanceof T.Mesh)) return;
+    for (const mat of Array.isArray(object.material) ? object.material : [object.material])
+      materials.add(mat);
+  });
+  return (active: boolean) => {
+    for (const mat of materials) {
+      mat.polygonOffset = active;
+      mat.polygonOffsetUnits = active ? -32768 : 0;
+    }
+  };
+}
+
+// Leave room for the hull and follow lag at the horizontal edges on narrow screens.
+export function horizontalLimit(aspect: number) {
+  const scale = Math.max(1, Math.min(1.65, 1 / aspect));
+  const halfSpan = aspect * scale * 29 * Math.tan((23 * Math.PI) / 180);
+  return T.MathUtils.clamp(40 - halfSpan + 3.5, 31, 40);
+}
