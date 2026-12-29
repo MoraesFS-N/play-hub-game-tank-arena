@@ -23,3 +23,9 @@ O placar pode ser recolhido. A barra marca os 1,5 s de recarga. Um tanque destru
 Execute `npm run lint`, `npm run format:check`, `npm test` e `npm run build`. O workflow de build na main precisa do secret `SDK_READ_TOKEN` de leitura do SDK.
 
 Na arena, o clique direito e o botão central não acionam comandos do navegador. Perder o foco ou alternar a tela cheia limpa os controles. Solte e pressione a tecla novamente para retomar o movimento.
+
+## Apresentação da Serraria
+
+A câmera aérea acompanha a velocidade, com orientação fixa. A suspensão visual usa a variação de velocidade para inclinar o casco e a torre, mantendo a mira independente do giro do casco. A simulação e as colisões continuam no plano original. A preferência de movimento reduzido do sistema desativa a inclinação, a antecipação da câmera e as faíscas, além de reduzir recuo e poeira.
+
+O solo gera cor, relevo e rugosidade na inicialização a partir de sementes fixas. As pilhas de madeira ocupam o espaço das coberturas existentes. As faíscas usam um lote de até 96 instâncias. A resolução interna é limitada a 2,6 milhões de pixels.
