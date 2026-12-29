@@ -44,8 +44,19 @@ export function sky(
     floor.color.set(next === 'rain' ? 0xadbcc5 : 0xffffff);
     haze.color.set(winter ? 0xe1ecff : field === 2 ? 0xe7c79d : next === 'fog' ? 0xc4ced1 : 0x9eafbd);
   }
-  function update(dt: number, x: number, z: number, scale: number, level: number, reduced: boolean) {
+  function update(
+    dt: number,
+    x: number,
+    z: number,
+    scale: number,
+    level: number,
+    reduced: boolean,
+    phase: number,
+  ) {
+    const overcast = 0.5 - 0.5 * Math.cos(phase);
+    sun.intensity = (mode === 'rain' ? 1.35 : mode === 'fog' ? 1.75 : 2.45) * (1 - 0.37 * overcast);
     haze.near = (mode === 'fog' ? 32 : mode === 'rain' ? 38 : 47) + Math.hypot(29, 21) * (scale - 1);
+    haze.near -= 5 * overcast;
     haze.far = haze.near + (mode === 'fog' ? 28 : 44);
     snow.visible = winter && mode === 'rain' && !reduced;
     drops.visible = !winter && mode === 'rain' && !reduced;
@@ -67,7 +78,7 @@ export function sky(
     }
     if (!drops.visible) return;
     drops.position.set(x, 0, z);
-    const count = [360, 720, 1200][level];
+    const count = Math.floor([360, 720, 1200][level] * (0.52 + 0.48 * overcast));
     rain.setDrawRange(0, count * 2);
     for (let i = 0; i < count * 6; i += 6) {
       data[i] += dt * 3;

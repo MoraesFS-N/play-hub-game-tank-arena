@@ -1,3 +1,4 @@
+import { fresh, type Combat } from './combat';
 import type { SimEvent, Tank } from './sim';
 
 export interface Score {
@@ -12,6 +13,7 @@ export interface Score {
 export type TankView = Score & ({ visible: false } | ({ visible: true } & Tank));
 
 export interface LiveState {
+  combat?: Combat;
   type: 'state';
   tick: number;
   field: number;
@@ -115,7 +117,34 @@ export function readLiveMessage(data: unknown): LiveState | { type: 'closed' } |
       if (!tank || tanks.some(({ id }) => tank.id === id)) return;
       tanks.push(tank);
     }
-    return { type, field, tick, countdown, remaining, done, winners, tanks, shots, events };
+    const combat = value.combat;
+    if (combat !== undefined) {
+      if (
+        !record(combat) ||
+        !Array.isArray(combat.feed) ||
+        !combat.feed.every((k) => record(k) && seat(k.attacker) && seat(k.victim)) ||
+        !Array.isArray(combat.clouds) ||
+        !combat.clouds.every(point) ||
+        !Array.isArray(combat.kits) ||
+        !combat.kits.every(point)
+      )
+        return;
+      for (const [key, v] of Object.entries(fresh()))
+        if (typeof v === 'number' && !number(combat[key])) return;
+    }
+    return {
+      combat: combat as Combat | undefined,
+      type,
+      field,
+      tick,
+      countdown,
+      remaining,
+      done,
+      winners,
+      tanks,
+      shots,
+      events,
+    };
   } catch {
     return;
   }

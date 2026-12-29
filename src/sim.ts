@@ -1,3 +1,4 @@
+import { fresh, blocked, stations, impact } from './combat';
 import { profile } from './grade';
 import fields from './fields.json';
 import { fitHull } from './hull';
@@ -24,10 +25,14 @@ export interface Input {
   dz: number;
   aim: number;
   fire: boolean;
+  chassis?: number;
+  ap?: boolean;
+  smoke?: boolean;
 }
 
 interface Shot {
   bounced?: boolean;
+  ap?: boolean;
   x: number;
   z: number;
   aim: number;
@@ -86,6 +91,19 @@ function canSee(walls: (typeof fields)[number], x: number, z: number, target: Ta
 
 export class Sim {
   wet = false;
+  stats = Array.from({ length: 6 }, fresh);
+  combat = this.stats[0];
+  private stationDelay = [0, 0, 0, 0];
+  private smokeLife = 0;
+  private locked = false;
+  visible(t: Tank) {
+    return (
+      t.id === 0 ||
+      (!blocked(this.tanks[0], t, this.combat.clouds) &&
+        canSee(this.walls, this.tanks[0].x, this.tanks[0].z, t))
+    );
+  }
+
   walls = walls;
   readonly tanks: Tank[] = spawns.map(({ x, z }, id) => {
     const yaw = Math.atan2(-x, -z);
@@ -118,6 +136,20 @@ export class Sim {
       const delta = Math.min(maxStep, advance);
       this.remaining = Math.max(0, this.remaining - delta);
       advance -= delta;
+      if (!this.locked) {
+        this.combat.chassis = input.chassis ?? 1;
+        this.locked = true;
+      }
+      this.stationDelay = this.stationDelay.map((v) => Math.max(0, v - delta));
+      this.combat.kits = stations.filter((_, i) => !this.stationDelay[i]);
+      this.combat.smokeDelay = Math.max(0, this.combat.smokeDelay - delta);
+      if ((this.smokeLife -= delta) <= 0) this.combat.clouds.length = 0;
+      if (input.smoke && this.tanks[0].hp && !this.combat.smokeDelay) {
+        const { x, z } = this.tanks[0];
+        this.combat.clouds = [{ x, z }];
+        this.smokeLife = 5;
+        this.combat.smokeDelay = 20;
+      }
       for (const tank of this.tanks) this.updateTank(tank, delta, input);
       this.updateShots(delta);
     }
@@ -133,8 +165,18 @@ export class Sim {
       if (tank.respawn < 1e-8) this.respawnTank(tank);
       return;
     }
+    const stat = this.stats[tank.id];
+    stat.faultTime = Math.max(0, stat.faultTime - dt);
+    if (!stat.faultTime) stat.fault = 0;
+    stations.forEach(({ x, z }, i) => {
+      if (!this.stationDelay[i] && (tank.hp < 100 || stat.fault) && Math.hypot(tank.x - x, tank.z - z) < 2) {
+        tank.hp = Math.min(100, tank.hp + 40);
+        stat.fault = stat.faultTime = 0;
+        this.stationDelay[i] = 25;
+      }
+    });
     tank.shield = Math.max(0, tank.shield - dt);
-    tank.cooldown = Math.max(0, tank.cooldown - dt);
+    tank.cooldown = Math.max(0, tank.cooldown - dt * (stat.fault === 3 ? 0.55 : 1));
     const { dx, dz, aim, fire } = tank.id === 0 ? input : this.botInput(tank);
     if (Number.isFinite(aim)) tank.aim = aim;
     const length = Math.hypot(dx, dz);
@@ -146,7 +188,10 @@ export class Sim {
       : 0;
     const traction = this.wet ? 0.52 : 1;
     const grade = 1 - Math.min(0.32, Math.max(0, rise - 0.08));
-    const speed = moving ? (grade * (tank.id === 0 ? 8 : 6)) / Math.max(1, length) : 0;
+    const speed = moving
+      ? ((1.25 - 0.25 * stat.chassis) * (stat.fault === 2 ? 0.55 : 1) * (grade * (tank.id === 0 ? 8 : 6))) /
+        Math.max(1, length)
+      : 0;
     const changeX = (moving ? dx * speed : 0) - tank.vx,
       changeZ = (moving ? dz * speed : 0) - tank.vz;
     const blend = Math.min(
@@ -158,7 +203,8 @@ export class Sim {
     if (moving) {
       const delta = Math.atan2(dx, dz) - tank.yaw;
       const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
-      const yaw = tank.yaw + Math.max(-7 * dt, Math.min(turn, 7 * dt));
+      const limit = (stat.fault === 1 ? 2 : 7) * dt;
+      const yaw = tank.yaw + Math.max(-limit, Math.min(turn, limit));
       const pose = fitHull(tank.x, tank.z, yaw, this.walls);
       if (this.canMove(tank, pose.x, pose.z, yaw)) Object.assign(tank, pose, { yaw });
     }
@@ -169,8 +215,9 @@ export class Sim {
     if (this.canMove(tank, tank.x, z)) tank.z = z;
     else tank.vz = 0;
     if (fire && tank.cooldown < 1e-8) {
-      this.shots.push({ x: tank.x, z: tank.z, aim: tank.aim, owner: tank });
-      tank.cooldown = reloadSeconds;
+      this.shots.push({ x: tank.x, z: tank.z, aim: tank.aim, owner: tank, ap: tank.id === 0 && input.ap });
+      stat.fired++;
+      tank.cooldown = tank.id === 0 && input.ap ? 2 : reloadSeconds;
       tank.shield = 0;
       const sx = Math.sin(tank.aim),
         sz = Math.cos(tank.aim);
@@ -225,7 +272,7 @@ export class Sim {
     let visible = false;
     for (const other of this.tanks) {
       if (other === tank || other.hp <= 0) continue;
-      const clear = canSee(this.walls, tank.x, tank.z, other);
+      const clear = !blocked(tank, other, this.combat.clouds) && canSee(this.walls, tank.x, tank.z, other);
       const distance = Math.hypot(other.x - tank.x, other.z - tank.z) + (clear ? 0 : 16);
       if (distance >= closest) continue;
       target = other;
@@ -294,6 +341,7 @@ export class Sim {
     const yaw = Math.atan2(-best.x, -best.z);
     this.cover.delete(tank.id);
     this.nextScan.delete(tank.id);
+    this.stats[tank.id].fault = this.stats[tank.id].faultTime = 0;
     Object.assign(tank, best, { vx: 0, vz: 0, hp: 100, respawn: 0, shield: 2, cooldown: 0, yaw, aim: yaw });
   }
 
@@ -337,17 +385,29 @@ export class Sim {
             return true;
           }
         }
-        if (victim && victim.shield <= 0) this.damage(victim, shot.owner);
+        if (victim && victim.shield <= 0) this.damage(victim, shot);
         return false;
       }
       return Math.abs(shot.x) < arenaLimit && Math.abs(shot.z) < arenaLimit;
     });
   }
 
-  private damage(victim: Tank, attacker: Tank): void {
-    victim.hp = Math.max(0, victim.hp - 35);
+  private damage(victim: Tank, shot: Shot) {
+    const attacker = shot.owner,
+      v = this.stats[victim.id],
+      a = this.stats[attacker.id];
+    const { power, fault } = impact(-Math.cos(shot.aim - victim.yaw), !!shot.ap, v.chassis);
+    v.fault = fault;
+    v.faultTime = 4;
+    v.bearing = shot.aim + Math.PI;
+    a.hits++;
+    a.damage += Math.min(power, victim.hp);
+    victim.hp = Math.max(0, victim.hp - power);
     if (victim.hp > 0) return;
     victim.deaths++;
+    v.streak = 0;
+    a.best = Math.max(a.best, ++a.streak);
+    this.combat.feed.push({ attacker: attacker.id, victim: victim.id });
     victim.respawn = 4;
     attacker.kills++;
     this.events.push({ x: victim.x, z: victim.z, type: 'death' });

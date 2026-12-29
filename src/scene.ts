@@ -1,3 +1,5 @@
+import { battlefield } from './battlefield';
+import type { Combat } from './combat';
 import { breakables } from './breakables';
 import { customize, suspension } from './vehicles';
 import fields from './fields.json';
@@ -15,10 +17,13 @@ import { tracks } from './tracks';
 import { fitHull, trackOffset, trackLength } from './hull';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { reloadSeconds, names, type SimEvent, type Tank } from './sim';
+import { names, type SimEvent, type Tank } from './sim';
 
 type SceneTank = Tank & { name?: string };
 export interface SceneState {
+  combat?: Combat;
+  remaining?: number;
+  visible?: (t: Tank) => boolean;
   tanks: (SceneTank | undefined)[];
   events: SimEvent[];
   shots: { x: number; z: number }[];
@@ -366,6 +371,8 @@ export function scene(
       ring,
       dust: 0,
       smoke: 0,
+      lastCooldown: 0,
+      recoil: 0,
     };
   });
   const shots = new T.InstancedMesh(
@@ -503,10 +510,13 @@ export function scene(
         : [0xbda57b, 0x958e88, 0xe3ad6d, 0xe5f6ff][field],
     );
   }
+  const battle = battlefield(world, field, cloudMap, glowMap, tanks[playerId].turret, fauna.burn);
+  let rotation = 0;
   let slot = 0;
   function effects() {
     trails.step(state.tanks);
     for (const e of state.events) {
+      battle.event(e);
       const f = fx[slot++ % fx.length];
       f.age = 0;
       f.flash = e.type === 'fire';
@@ -608,7 +618,14 @@ export function scene(
       };
       return online ? pose : { ...pose, ...fitHull(pose.x, pose.z, pose.yaw, walls) };
     });
-    const me = poses[playerId];
+    battle.update(dt, state.combat, wind.value, reduceMotion.matches);
+    const own = poses[playerId];
+    const kill = state.combat?.feed.at(-1);
+    const killer = kill?.victim === playerId ? poses[kill.attacker] : undefined;
+    const me =
+      own?.respawn && killer?.hp && !reduceMotion.matches && (!state.visible || state.visible(killer))
+        ? killer
+        : own;
     if (preview && me) poses[playerId] = { ...me, x: camera.aspect < 0.89 ? -17 : -9, z: -34 };
     fauna.update(dt, poses, reduceMotion.matches);
     if (!preview)
@@ -628,7 +645,10 @@ export function scene(
     // Portrait raises the camera. Keep the same clear distance around the player.
     if (!preview && quality.sample(dt)) resize();
     if (!reduceMotion.matches) wind.value += dt;
-    weather.update(dt, x, z, scale, quality.level, reduceMotion.matches);
+    const phase = ((300 - (state.remaining ?? 300)) * Math.PI) / 75;
+    sun.position.x = -47 + 24 * Math.sin(phase);
+    sun.position.y = 40 + 13 * Math.sin(phase * 0.5);
+    weather.update(dt, x, z, scale, quality.level, reduceMotion.matches, phase);
     const height = elevation(x, z) * 0.5;
     camera.position.set(x, height + 29 * scale, z + 21 * scale);
     camera.lookAt(x, height, z);
@@ -655,7 +675,7 @@ export function scene(
     tanks.forEach((model, i) => {
       const { group, turret, label, ring } = model;
       const t = poses[i];
-      if (!t?.hp || (preview && i !== playerId)) {
+      if (!t?.hp || (preview && i !== playerId) || (!preview && state.visible && !state.visible(t))) {
         model.tracks.reset();
         model.suspension.reset();
         group.visible = false;
@@ -686,7 +706,7 @@ export function scene(
       group.position.set(t.x, base, t.z);
       group.visible = true;
       ring.visible = !preview;
-      if (preview) group.rotation.y = 0.04;
+      if (preview) group.rotation.y = 0.04 + rotation;
       else group.rotation.y = 0;
       model.contact.rotation.y = t.yaw;
       if (!reduceMotion.matches) model.suspension.update(t, dt);
@@ -698,14 +718,24 @@ export function scene(
         'YXZ',
       );
       turret.rotation.y = preview ? 0.33 + 0.06 * Math.sin(wind.value * 0.32) : t.aim - t.yaw;
-      const kick =
-        (reduceMotion.matches ? 0.06 : 0.28) * Math.max(0, 1 - (reloadSeconds - t.cooldown) / 0.16) ** 2;
+      if (t.cooldown > model.lastCooldown + 0.2) model.recoil = 1;
+      model.lastCooldown = t.cooldown;
+      model.recoil = Math.max(0, model.recoil - dt * 5);
+      const kick = (reduceMotion.matches ? 0.06 : 0.28) * model.recoil ** 2;
       turret.position.set(-Math.sin(turret.rotation.y) * kick, 0, -Math.cos(turret.rotation.y) * kick);
       model.dust -= dt;
       model.smoke -= dt;
       if (t.hp > 0 && Math.hypot(t.vx, t.vz) > 2 && model.dust <= 0) {
         model.dust = reduceMotion.matches ? 0.45 : 0.085;
         const side = Math.random() > 0.5 ? 1 : -1;
+        if (!reduceMotion.matches && floor.material.roughness < 0.7)
+          for (let k = 0; k < 3; k++) {
+            const b = fragments[nextFragment++ % fragments.length];
+            b.scrap = true;
+            b.life = 0.23 + Math.random() * 0.14;
+            b.p.set(t.x + side * Math.cos(t.yaw), base + 0.3, t.z - side * Math.sin(t.yaw));
+            b.v.set(-t.vx * 0.4, 2 + Math.random() * 2, -t.vz * 0.4);
+          }
         puff(
           t.x - 1.35 * Math.sin(t.yaw) + side * Math.cos(t.yaw),
           0.22,
@@ -845,6 +875,7 @@ export function scene(
       follow = false;
     },
     renderer,
+    rotate: (angle: number) => (rotation += angle),
     changeModel: tanks[playerId].choose,
     setWeather: weather.set,
     beforeStep,

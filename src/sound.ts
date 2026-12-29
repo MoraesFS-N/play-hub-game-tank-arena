@@ -34,11 +34,29 @@ export function sound(state: SceneState, player: number) {
     }
     if (context.state === 'suspended') void context.resume().catch(() => {});
   }
+  let nextDistant = 5;
   function update() {
     const ctx = context;
     if (!ctx || !enabled || !playing || document.hidden) return;
     const me = state.tanks[player];
     const now = ctx.currentTime;
+    if (now > nextDistant) {
+      nextDistant = now + 6 + Math.random() * 9;
+      const shot = ctx.createBufferSource(),
+        bass = ctx.createBiquadFilter(),
+        gain = ctx.createGain(),
+        pan = ctx.createStereoPanner();
+      shot.buffer = noise;
+      shot.loop = true;
+      bass.frequency.value = 135;
+      pan.pan.value = Math.random() * 2 - 1;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(0.24, now + 0.07);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.45);
+      shot.connect(bass).connect(gain).connect(pan).connect(bus);
+      shot.start();
+      shot.stop(now + 1.5);
+    }
     for (const [id, voice] of motors) {
       if (!me || !state.tanks[id]?.hp) voice.volume.gain.setTargetAtTime(0, now, 0.015);
     }

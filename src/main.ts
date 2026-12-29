@@ -1,3 +1,6 @@
+import { tactical, report, classInfo } from './tactical';
+import { classes, fresh } from './combat';
+
 import { instruments } from './instruments';
 import fields from './fields.json';
 import { sound } from './sound';
@@ -52,7 +55,11 @@ async function boot() {
   const local = online ? undefined : new Sim();
   const state: SceneState = local ?? { tanks: [], shots: [], events: [] };
   const playerId = online ? Number(context?.playerId) : 0;
-  const instrumentsUpdate = instruments();
+  let duration = reloadSeconds;
+  const instrumentsUpdate = instruments(),
+    dash = tactical();
+  let combat = local?.combat ?? fresh();
+  const commands = () => ({ ...steering.read(), ...dash.action(variant) });
   const garage = el('#garage');
   const models = [
     'Atlas • M1',
@@ -64,10 +71,31 @@ async function boot() {
   ];
   let variant = Number(localStorage.getItem('tank-paint')) || 0;
   if (!Number.isInteger(variant) || variant < 0 || variant >= models.length) variant = 0;
-  const describe = () => (garage.querySelector('b')!.textContent = models[variant]);
+  const describe = () => {
+    const b = garage.querySelector('b')!;
+    b.textContent = models[variant];
+    const sub = document.createElement('small');
+    sub.textContent = classInfo[classes[variant]];
+    b.append(sub);
+  };
   describe();
   let field = 0;
   let view = scene(state, playerId, online, 0, undefined, variant);
+  let drag: number | undefined;
+  view.canvas.addEventListener('pointerdown', (e) => {
+    if (!online && !begun && e.button === 0) {
+      drag = e.clientX;
+      view.canvas.setPointerCapture(e.pointerId);
+    }
+  });
+  view.canvas.addEventListener('pointermove', (e) => {
+    if (drag !== undefined && !begun) {
+      view.rotate((e.clientX - drag) * 0.012);
+      drag = e.clientX;
+      view.render(0);
+    }
+  });
+  view.canvas.addEventListener('lostpointercapture', () => (drag = undefined));
   const picker = el('#fields');
   const fieldTitle = el('small');
   const fieldLabel = el('#field-label');
@@ -114,6 +142,30 @@ async function boot() {
     document.body.append(garage);
     view.setWeather(modes[context.matchId.charCodeAt(0) % 3]);
   } else {
+    const compare = document.createElement('button');
+    compare.id = 'compare';
+    const label = garage.querySelector('b')!;
+    label.replaceWith(compare);
+    compare.append(label, 'Comparar');
+    const panel = document.createElement('dialog');
+    panel.id = 'comparison';
+    panel.setAttribute('aria-label', 'Comparação de blindados');
+    panel.innerHTML = `<h2>Blindados</h2><p>Dano recebido por impacto normal</p>
+      <table><thead><tr><th>Classe</th><th>Frente</th><th>Lado</th><th>Trás</th></tr></thead>
+      <tbody>${classInfo
+        .map(
+          (info, i) =>
+            `<tr><th>${info.split(' · ').slice(0, 2).join(' · ')}<small>${models
+              .filter((_, j) => classes[j] === i)
+              .map((m) => m.split(' • ')[0])
+              .join(
+                ' / ',
+              )}</small></th><td>${30 - 5 * i}</td><td>${40 - 5 * i}</td><td>${53 - 5 * i}</td></tr>`,
+        )
+        .join('')}</tbody></table>
+      <p>Arraste o cenário para girar a câmera na garagem.</p><form method="dialog"><button>Voltar</button></form>`;
+    document.body.append(panel);
+    compare.onclick = () => panel.showModal();
     picker.hidden = false;
     fieldNames.forEach((name, index) => {
       const button = document.createElement('button');
@@ -203,7 +255,16 @@ async function boot() {
     }
 
     const ownScore = scores.find(({ id }) => id === playerId);
-    instrumentsUpdate(me);
+    if (me?.cooldown && me.cooldown > reloadSeconds) duration = 2;
+    else if (!me?.cooldown) duration = reloadSeconds;
+    instrumentsUpdate(me, duration);
+    dash.update(
+      combat,
+      local ? local.tanks.map((t) => (local.visible(t) ? t : undefined)) : state.tanks,
+      playerId,
+      field,
+      scores,
+    );
     const rank = ownScore ? rankOf(ownScore) : 0;
     const time = Math.max(0, Math.ceil(remaining));
     const clock = Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0');
@@ -216,7 +277,7 @@ async function boot() {
       : tenths > 0
         ? (tenths / 10).toFixed(1).replace('.', ',') + ' s'
         : 'Pronto';
-    bar.value = me?.hp ? 1 - me.cooldown / reloadSeconds : 0;
+    bar.value = me?.hp ? 1 - me.cooldown / duration : 0;
     bar.classList.toggle('loading', bar.value < 0.99999);
     armor.textContent = me ? me.hp + '%' : '—';
     hud.style.setProperty('--armor', (me?.hp ?? 0) + '%');
@@ -227,7 +288,7 @@ async function boot() {
   function pause() {
     steering.clear();
     if (online) {
-      link?.send(steering.read());
+      if (active && count <= 0) link?.send(commands());
       return;
     }
     if (!active) return;
@@ -289,6 +350,9 @@ async function boot() {
         for (const tank of next.tanks) {
           if (tank.visible) state.tanks[tank.id] = tank;
         }
+        if (next.combat) combat = next.combat;
+        state.combat = combat;
+        state.remaining = next.remaining;
         state.shots = next.shots;
         state.events = next.events;
         snapshot = next;
@@ -322,7 +386,7 @@ async function boot() {
               ? 'Primeiro lugar compartilhado'
               : rank + 'º lugar';
           showAction(
-            result + ' · ' + ownScore.kills + ' abates · ' + ownScore.deaths + ' mortes',
+            result + ' · ' + ownScore.kills + ' abates · ' + ownScore.deaths + ' mortes' + report(combat),
             'Voltar à sala',
             exitMatch,
           );
@@ -351,7 +415,7 @@ async function boot() {
       },
     );
     inputTimer = window.setInterval(() => {
-      if (active && count <= 0 && !document.hidden) link?.send(steering.read());
+      if (active && count <= 0 && !document.hidden) link?.send(commands());
     }, 50);
   } else {
     showAction(
@@ -400,7 +464,7 @@ async function boot() {
       accumulated += dt;
       while (accumulated >= 1 / 60 && !local.done) {
         view.beforeStep();
-        local.step(1 / 60, steering.read());
+        local.step(1 / 60, commands());
         view.effects();
         audio.effects();
         accumulated -= 1 / 60;
@@ -417,7 +481,14 @@ async function boot() {
       steering.clear();
       output.textContent = '';
       showAction(
-        'Fim do treino · ' + rank + 'º lugar · ' + me.kills + ' abates · ' + me.deaths + ' mortes',
+        'Fim do treino · ' +
+          rank +
+          'º lugar · ' +
+          me.kills +
+          ' abates · ' +
+          me.deaths +
+          ' mortes' +
+          report(combat),
         'Novo treino',
         () => location.reload(),
       );

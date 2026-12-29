@@ -11,7 +11,7 @@ export function instruments() {
     sight.style.top = e.clientY + 'px';
     sight.hidden = !(e.target instanceof HTMLCanvasElement);
   });
-  return (tank: Tank | undefined) => {
+  return (tank: Tank | undefined, duration = 1.5) => {
     if (!tank) {
       hp = kills = undefined;
       return;
@@ -32,7 +32,7 @@ export function instruments() {
       clearTimeout(timeout);
       timeout = window.setTimeout(() => (notice.textContent = ''), 1150);
     }
-    sight.style.setProperty('--loaded', Math.max(0, 1 - tank.cooldown / 1.5) * 360 + 'deg');
+    sight.style.setProperty('--loaded', Math.max(0, 1 - tank.cooldown / duration) * 360 + 'deg');
     sight.classList.toggle('busy', tank.cooldown > 0);
     hp = tank.hp;
     kills = tank.kills;

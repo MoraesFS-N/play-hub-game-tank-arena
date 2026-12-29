@@ -644,3 +644,180 @@ body > #garage:not([hidden]) {
   z-index: 4;
   width: min(340px, 90vw);
 }
+#tactical {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+body:has(main:not([hidden])) #tactical {
+  display: none;
+}
+#radar {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  width: clamp(104px, 14vw, 170px);
+  aspect-ratio: 1;
+  border: 1px solid #d1fbbb88;
+  background: repeating-radial-gradient(circle, #cfee991c 0 1px, transparent 2px 22%), #0a1919ed;
+  box-shadow: 0 5px 18px #0006;
+}
+#radar i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff7145;
+}
+#radar .wall {
+  background: #475344;
+  border-radius: 0;
+}
+#radar .kit {
+  background: #99fa93;
+  clip-path: polygon(
+    34% 0,
+    66% 0,
+    66% 34%,
+    100% 34%,
+    100% 66%,
+    66% 66%,
+    66% 100%,
+    34% 100%,
+    34% 66%,
+    0 66%,
+    0 34%,
+    34% 34%
+  );
+}
+#radar .self {
+  background: #68eaff;
+  box-shadow: 0 0 0 3px #68eaff66;
+}
+#tools {
+  position: absolute;
+  bottom: 16px;
+  right: 14px;
+  display: grid;
+  gap: 5px;
+}
+#tools button,
+#tools span:not(:empty),
+#feed {
+  padding: 9px 12px;
+  font-size: 12px;
+  background: #0a1415ed;
+  color: #e2f7cd;
+  border: 1px solid #e0ffb04a;
+}
+#tools button:disabled {
+  opacity: 0.7;
+}
+#tools span:not(:empty) {
+  color: #ff955a;
+}
+#incoming {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 170px;
+  height: 170px;
+  border-top: 6px solid #ff471c;
+  border-radius: 50%;
+  opacity: 0;
+  filter: drop-shadow(0 1px 2px black);
+}
+#feed {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  white-space: pre-line;
+  opacity: 0;
+  line-height: 1.7;
+}
+#garage b {
+  text-align: center;
+  font-size: 16px;
+}
+#garage b small {
+  display: block;
+  font: 11px system-ui;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #ced7c6;
+}
+#garage b small:before {
+  display: none;
+}
+@media (max-width: 740px) {
+  #tools,
+  #radar {
+    bottom: 94px;
+  }
+  #radar {
+    width: 84px;
+  }
+  #tools button {
+    padding: 6px;
+    font-size: 11px;
+  }
+  #feed {
+    top: 60px;
+    font-size: 10px;
+  }
+}
+body:has(#garage:not([hidden])) canvas {
+  cursor: grab;
+}
+#garage #compare {
+  font: bold 10px system-ui;
+  padding: 3px 0;
+  color: #dfed79;
+  text-transform: uppercase;
+  flex: 1;
+}
+#compare b {
+  display: block;
+  font-family: Barlow;
+}
+#comparison {
+  background: #111a1b;
+  color: white;
+  border: 1px solid #788169;
+  padding: 16px;
+  width: min(92vw, 430px);
+  margin: auto;
+  font: 13px system-ui;
+  pointer-events: auto;
+}
+#comparison::backdrop {
+  background: #060b0bc9;
+}
+#comparison table {
+  width: 100%;
+  text-align: center;
+  border-collapse: collapse;
+}
+#comparison th:first-child {
+  text-align: left;
+}
+#comparison td,
+#comparison th {
+  border-bottom: 1px solid #ffffff26;
+  padding: 8px 2px;
+}
+#comparison small {
+  display: block;
+  color: #dfed79;
+  font: 11px system-ui;
+}
+#comparison small:before {
+  display: none;
+}
+#comparison p {
+  font: 13px system-ui;
+  color: #ced7c6;
+  margin: 12px 0;
+}

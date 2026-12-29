@@ -65,6 +65,17 @@ Cada treino começa com a malha limpa. Esteiras compactam até 0,085 unidade e i
 
 ### Garagem e combate
 
-Alterne entre seis interpretações visuais de blindados antes do treino ou na contagem online. A preferência fica neste navegador e cada jogador vê sua própria personalização. Os modelos compartilham dimensões físicas, potência e recarga. A mira indica a fração recarregada e o painel destaca perda de blindagem e abates.
+Alterne entre seis interpretações visuais de blindados antes do treino ou na contagem online. A preferência fica neste navegador e cada jogador vê sua própria personalização. Os modelos compartilham dimensões físicas e recarga por munição. A mira indica a fração recarregada e o painel destaca perda de blindagem e abates.
 
 O impulso do canhão usa a direção de tiro e uma carga fixa. Subidas reduzem a velocidade em até 32%. Chuva e gelo reduzem a aceleração e a frenagem. A inclinação considera o relevo inicial. As rodas acompanham também as crateras visuais. Cada projétil pode ricochetear uma vez em uma face de cobertura com componente normal inferior a 0,4. Cercas leves internas, mudas e caixas são decoração destrutível local. O perímetro e as coberturas sólidas permanecem fixos.
+
+### Combate tático
+
+No treino, arraste a cena para girar a câmera e clique no modelo para comparar classes. Atlas e Lince são médios, Volga e Dragão leves, Kestrel e Neve pesados. O primeiro comando trava a classe. Os leves ganham 2 m/s e recebem 5 de dano extra por tiro. Os pesados perdem 2 m/s e recebem 5 a menos.
+
+- Q ou botão de munição alterna entre normal (25 frontal, 35 lateral, 48 traseiro, recarga 1,5 s) e perfurante (42 em qualquer face, 2 s), antes do ajuste de classe.
+- Frente, lado e traseira afetam respectivamente recarga, manobra e velocidade por 4 s. Os kits nos cantos recuperam até 40 pontos e removem avarias. Reaparecem após 25 s.
+- E ou botão de fumaça cria cobertura visual por 5 s, com intervalo de 20 s. A fumaça permite disparos e visão a curta distância.
+- O radar respeita visibilidade. A câmera acompanha o autor da eliminação quando visível. O painel registra sequências e estatísticas pessoais.
+
+Fogo, lama, reflexos aproximados, painéis quebrados e torres projetadas são efeitos locais. O ciclo de luz e intensidade atmosférica preserva o clima base da partida.

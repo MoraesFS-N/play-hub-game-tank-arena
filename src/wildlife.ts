@@ -96,5 +96,13 @@ export function wildlife(world: T.Scene, field: number) {
     }
     birds.instanceMatrix.needsUpdate = true;
   }
-  return { scatter, update };
+  function burn(x: number, z: number) {
+    bunches.forEach((b, i) => {
+      if (Math.hypot(b.x - x, b.z - z) < 0.95) {
+        grass.setColorAt(i, color.set(0x28221e));
+        grass.instanceColor!.needsUpdate = true;
+      }
+    });
+  }
+  return { scatter, update, burn };
 }

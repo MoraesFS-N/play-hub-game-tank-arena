@@ -36,6 +36,17 @@ export function surfaces(floor: T.MeshStandardMaterial, time: { value: number },
      diffuseColor.rgb*=mix(vec3(1.),clamp(0.32+detail*2.05,0.45,1.8),detailAmount)*(1.-0.24*cloud);
    `,
         );
+      // Approximate a reflected horizon in slick parts of the roughness map.
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+        vec3 reflected=reflect(-normalize(vViewPosition),normal);
+        float slick=1.-smoothstep(0.13,0.42,roughnessFactor);
+        float horizon=smoothstep(-0.2,0.55,reflected.y+0.14*sin(31.*reflected.x));
+        outgoingLight=mix(outgoingLight,vec3(0.38,0.52,0.69),slick*horizon*0.32);
+        #include <opaque_fragment>
+      `,
+      );
     };
     floor.needsUpdate = true;
   });
