@@ -151,3 +151,26 @@ export function border(p: Part, field: number) {
     }
   }
 }
+
+export function hamlet(p: Part, field: number) {
+  if (field !== 0 && field !== 3) return;
+  for (const [x, z] of [
+    [-17, -45],
+    [6, -46],
+    [45, -13],
+    [-45, 1],
+    [23, 45],
+  ]) {
+    const y = elevation(x, z);
+    p(box(8, 6, 5), 0xab9476, x, y + 1, z);
+    for (const side of [-1, 1]) {
+      p(box(9, 0.28, 3.85), field === 3 ? 0xd6e2ea : 0x563932, x, y + 5.1, z + side * 1.53, side * 0.66);
+      for (let i = -3; i <= 3; i += 2) {
+        p(box(0.18, 5, 0.18), 0x44382e, x + i, y + 1.55, z + side * 2.52);
+        p(box(0.96, 1.34, 0.13), 0x22282b, x + i + 0.58, y + 2.45, z + side * 2.52);
+      }
+      for (let j = 0; j < 3; j++) p(box(8.1, 0.17, 0.2), 0x44352b, x, y + 0.7 + j * 1.6, z + side * 2.52);
+    }
+    p(box(0.75, 3, 0.84), 0x694337, x + 2, y + 5.6, z - 0.76);
+  }
+}

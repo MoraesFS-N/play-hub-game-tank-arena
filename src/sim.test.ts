@@ -103,7 +103,9 @@ it('accelerates gradually, takes the short turn, brakes and stops without drift'
   expect(player.yaw).toBeGreaterThan(Math.PI - 0.05);
   expect(Math.hypot(player.vx, player.vz)).toBeLessThan(1);
   sim.step(0.5, { ...idle, dx: 1, dz: 1 });
-  expect(Math.hypot(player.vx, player.vz)).toBeCloseTo(8);
+  // This route climbs the shoulder north of the central road.
+  expect(Math.hypot(player.vx, player.vz)).toBeGreaterThan(6);
+  expect(Math.hypot(player.vx, player.vz)).toBeLessThan(8);
   sim.step(0.2, idle);
   const stopped = [player.x, player.z];
   sim.step(1, { ...idle, dx: 0.09 });
@@ -139,4 +141,29 @@ it('ducks behind the central wall during reload without shooting through it', ()
   expect(4.5 + ((target.z - 4.5) * 7) / (target.x + 20)).toBeLessThan(6);
   expect(target.z).toBeGreaterThan(6);
   expect(sim.shots).toHaveLength(0);
+});
+
+it('kicks the chassis back and extends braking on wet ground', () => {
+  const { sim, player } = duel();
+  sim.step(1 / 60, fire);
+  expect(player.vx).toBeLessThan(0);
+  const brake = (wet: boolean) => {
+    const { sim, player } = duel();
+    sim.wet = wet;
+    player.vx = 8;
+    sim.step(0.15, idle);
+    return player.x;
+  };
+  expect(brake(true)).toBeGreaterThan(brake(false));
+});
+it('reflects glancing shots once but absorbs frontal hits', () => {
+  const { sim, player } = duel();
+  sim.shots = [
+    { owner: player, x: -8, z: 6.08, aim: Math.PI / 2 + 0.2 },
+    { owner: player, x: -8, z: 6.1, aim: Math.PI },
+  ];
+  sim.step(1 / 60, idle);
+  expect(sim.shots).toHaveLength(1);
+  expect(sim.shots[0].bounced).toBe(true);
+  expect(Math.cos(sim.shots[0].aim)).toBeGreaterThan(0);
 });

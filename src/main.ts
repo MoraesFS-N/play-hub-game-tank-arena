@@ -1,3 +1,4 @@
+import { instruments } from './instruments';
 import fields from './fields.json';
 import { sound } from './sound';
 import type { Weather } from './weather';
@@ -51,8 +52,22 @@ async function boot() {
   const local = online ? undefined : new Sim();
   const state: SceneState = local ?? { tanks: [], shots: [], events: [] };
   const playerId = online ? Number(context?.playerId) : 0;
+  const instrumentsUpdate = instruments();
+  const garage = el('#garage');
+  const models = [
+    'Atlas • M1',
+    'Lince • 2A7',
+    'Volga • T90',
+    'Dragão • 99A',
+    'Kestrel • Mk IV',
+    'Neve • Type 10',
+  ];
+  let variant = Number(localStorage.getItem('tank-paint')) || 0;
+  if (!Number.isInteger(variant) || variant < 0 || variant >= models.length) variant = 0;
+  const describe = () => (garage.querySelector('b')!.textContent = models[variant]);
+  describe();
   let field = 0;
-  let view = scene(state, playerId, online);
+  let view = scene(state, playerId, online, 0, undefined, variant);
   const picker = el('#fields');
   const fieldTitle = el('small');
   const fieldLabel = el('#field-label');
@@ -60,8 +75,11 @@ async function boot() {
     if (field === next) return;
     view.dispose(false);
     field = next;
-    if (local) local.walls = fields[field];
-    view = scene(state, playerId, online, field, view.renderer);
+    if (local) {
+      local.walls = fields[field];
+      local.wet = field === 3;
+    }
+    view = scene(state, playerId, online, field, view.renderer, variant);
     fieldTitle.textContent =
       fieldNames[field].toUpperCase() + (online ? ' / MULTIPLAYER' : ' / TREINO LOCAL');
     fieldLabel.textContent = fieldNames[field];
@@ -80,7 +98,20 @@ async function boot() {
   };
   const weather = el('#weather');
   const modes: Weather[] = ['clear', 'rain', 'fog'];
+  garage.hidden = false;
+  garage.querySelectorAll('button').forEach(
+    (button, i) =>
+      (button.onclick = () => {
+        if (online ? count <= 0 : begun) return;
+        variant = (variant + (i ? 1 : -1) + models.length) % models.length;
+        localStorage.setItem('tank-paint', String(variant));
+        describe();
+        view.changeModel(variant);
+        view.render(0);
+      }),
+  );
   if (online && context) {
+    document.body.append(garage);
     view.setWeather(modes[context.matchId.charCodeAt(0) % 3]);
   } else {
     picker.hidden = false;
@@ -103,6 +134,7 @@ async function boot() {
         (button.onclick = () => {
           if (begun) return;
           buttons.forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+          if (local) local.wet = field === 3 || button.dataset.mode === 'rain';
           view.setWeather(button.dataset.mode as Weather);
           view.render(0);
         }),
@@ -171,6 +203,7 @@ async function boot() {
     }
 
     const ownScore = scores.find(({ id }) => id === playerId);
+    instrumentsUpdate(me);
     const rank = ownScore ? rankOf(ownScore) : 0;
     const time = Math.max(0, Math.ceil(remaining));
     const clock = Math.floor(time / 60) + ':' + String(time % 60).padStart(2, '0');
@@ -228,6 +261,7 @@ async function boot() {
   function enter() {
     if (!begun) view.deploy();
     if (!begun || !online) audio.play(true);
+    garage.hidden = !online || count <= 0;
     picker.hidden = true;
     weather.hidden = true;
     begun = true;

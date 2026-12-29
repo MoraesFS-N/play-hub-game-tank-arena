@@ -64,6 +64,13 @@ export function wornPaint() {
   brush.fillRect(0, 0, 256, 256);
   let seed = 84;
   const sample = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 58; i++) {
+    brush.fillStyle = i % 2 ? '#372f2344' : '#10191877';
+    const x = sample() * 256,
+      y = sample() * 256;
+    for (let k = 0; k < 5; k++)
+      brush.fillRect(x + Math.floor(sample() * 4) * 6, y + Math.floor(sample() * 4) * 6, 12, 6);
+  }
   for (let i = 0; i < 660; i++) {
     const x = sample() * 256,
       y = sample() * 256;

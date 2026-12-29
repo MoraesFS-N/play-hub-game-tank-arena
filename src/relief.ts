@@ -1,3 +1,4 @@
+import { profile } from './grade';
 import * as T from 'three';
 import { walls } from './sim';
 import { trackOffset } from './hull';
@@ -6,21 +7,6 @@ const extent = 56,
   resolution = 2,
   segments = extent * 2 * resolution;
 const stride = segments + 1;
-function profile(x: number, z: number, cover: typeof walls, field: number) {
-  let clearance = Infinity;
-  for (const wall of cover) {
-    const u = Math.max(0, Math.abs(x - wall.x) - wall.w / 2);
-    const v = Math.max(0, Math.abs(z - wall.z) - wall.d / 2);
-    clearance = Math.min(clearance, u * u + v * v);
-  }
-  const shoulder = T.MathUtils.smoothstep(Math.sqrt(clearance), 0.5, 5.5);
-  const hills =
-    0.88 * Math.sin(0.27 * x + 0.14 * z) * Math.cos(0.24 * z - 0.06 * x) +
-    0.34 * Math.sin(0.39 * z - 0.17 * x) +
-    0.16 * Math.cos(0.51 * x + 0.31 * z);
-  const bank = T.MathUtils.smoothstep(Math.max(Math.abs(x), Math.abs(z)), 40, 55);
-  return shoulder * hills * [1, 0.13, 1.25, 0.68][field] + bank * (3 + 1.8 * Math.sin(0.29 * x + 0.33 * z));
-}
 // One active arena per iframe. Rebuild the height field on every map change.
 const heights = new Float32Array(stride * stride);
 const initial = new Float32Array(heights.length);

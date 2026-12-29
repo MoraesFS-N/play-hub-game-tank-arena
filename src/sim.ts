@@ -1,3 +1,4 @@
+import { profile } from './grade';
 import fields from './fields.json';
 import { fitHull } from './hull';
 export const reloadSeconds = 1.5;
@@ -26,6 +27,7 @@ export interface Input {
 }
 
 interface Shot {
+  bounced?: boolean;
   x: number;
   z: number;
   aim: number;
@@ -83,6 +85,7 @@ function canSee(walls: (typeof fields)[number], x: number, z: number, target: Ta
 }
 
 export class Sim {
+  wet = false;
   walls = walls;
   readonly tanks: Tank[] = spawns.map(({ x, z }, id) => {
     const yaw = Math.atan2(-x, -z);
@@ -136,10 +139,20 @@ export class Sim {
     if (Number.isFinite(aim)) tank.aim = aim;
     const length = Math.hypot(dx, dz);
     const moving = Number.isFinite(length) && length > 0.12;
-    const speed = moving ? (tank.id === 0 ? 8 : 6) / Math.max(1, length) : 0;
+    const field = fields.indexOf(this.walls);
+    const rise = moving
+      ? profile(tank.x + dx / length, tank.z + dz / length, this.walls, field) -
+        profile(tank.x, tank.z, this.walls, field)
+      : 0;
+    const traction = this.wet ? 0.52 : 1;
+    const grade = 1 - Math.min(0.32, Math.max(0, rise - 0.08));
+    const speed = moving ? (grade * (tank.id === 0 ? 8 : 6)) / Math.max(1, length) : 0;
     const changeX = (moving ? dx * speed : 0) - tank.vx,
       changeZ = (moving ? dz * speed : 0) - tank.vz;
-    const blend = Math.min(1, ((moving ? 34 : 55) * dt) / Math.max(0.001, Math.hypot(changeX, changeZ)));
+    const blend = Math.min(
+      1,
+      ((moving ? 34 : 55) * dt * traction) / Math.max(0.001, Math.hypot(changeX, changeZ)),
+    );
     tank.vx += changeX * blend;
     tank.vz += changeZ * blend;
     if (moving) {
@@ -161,6 +174,8 @@ export class Sim {
       tank.shield = 0;
       const sx = Math.sin(tank.aim),
         sz = Math.cos(tank.aim);
+      tank.vx -= sx * 2.8;
+      tank.vz -= sz * 2.8;
       const muzzle = Math.min(3.12, wallDistance(this.walls, tank.x, tank.z, sx, sz) - 0.08);
       this.events.push({ x: tank.x + sx * muzzle, z: tank.z + sz * muzzle, type: 'fire' });
     }
@@ -308,6 +323,20 @@ export class Sim {
       shot.z += dz * Math.min(distance, travel);
       if (distance <= travel) {
         this.events.push({ x: shot.x, z: shot.z, type: 'hit' });
+        if (!victim && !shot.bounced) {
+          for (const w of this.walls) {
+            const u = Math.abs(shot.x - w.x) - w.w / 2,
+              v = Math.abs(shot.z - w.z) - w.d / 2;
+            const side = Math.abs(u) < 1e-6 && v < 0 && Math.abs(dx) < 0.4;
+            const end = Math.abs(v) < 1e-6 && u < 0 && Math.abs(dz) < 0.4;
+            if (!side && !end) continue;
+            shot.aim = Math.atan2(side ? -dx : dx, end ? -dz : dz);
+            shot.x += Math.sin(shot.aim) * 0.001;
+            shot.z += Math.cos(shot.aim) * 0.001;
+            shot.bounced = true;
+            return true;
+          }
+        }
         if (victim && victim.shield <= 0) this.damage(victim, shot.owner);
         return false;
       }

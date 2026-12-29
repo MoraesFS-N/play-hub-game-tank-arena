@@ -62,3 +62,9 @@ No treino, selecione o mapa antes de iniciar. No multiplayer, o servidor define 
 Os retângulos sólidos de `src/fields.json` usam centro x/z, largura w e profundidade d. A cópia da API é `src/main/resources/tank-fields.json`. Mantenha a ordem e as dimensões idênticas. Os destroços ficam fora da área de circulação.
 
 Cada treino começa com a malha limpa. Esteiras compactam até 0,085 unidade e impactos deixam crateras e marcas de queimadura até o fim da sessão. A deformação usa a mesma superfície da suspensão. Os limites, tiros e colisões são planos. A sujeira varia com a distância e o mapa. Vegetação, pássaros, sombras e poeira são efeitos locais. No online só o próprio veículo deixa sulcos, e só os eventos recebidos geram crateras. Recarregar a página limpa o histórico visual.
+
+### Garagem e combate
+
+Alterne entre seis interpretações visuais de blindados antes do treino ou na contagem online. A preferência fica neste navegador e cada jogador vê sua própria personalização. Os modelos compartilham dimensões físicas, potência e recarga. A mira indica a fração recarregada e o painel destaca perda de blindagem e abates.
+
+O impulso do canhão usa a direção de tiro e uma carga fixa. Subidas reduzem a velocidade em até 32%. Chuva e gelo reduzem a aceleração e a frenagem. A inclinação considera o relevo inicial. As rodas acompanham também as crateras visuais. Cada projétil pode ricochetear uma vez em uma face de cobertura com componente normal inferior a 0,4. Cercas leves internas, mudas e caixas são decoração destrutível local. O perímetro e as coberturas sólidas permanecem fixos.
