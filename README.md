@@ -81,3 +81,7 @@ No treino, arraste a cena para girar a câmera e clique no modelo para comparar 
 Fogo, lama, reflexos aproximados, painéis quebrados e torres projetadas são efeitos locais. O ciclo de luz e intensidade atmosférica preserva o clima base da partida.
 
 Na partida, fumaça e clarões perdem opacidade sobre o próprio tanque vivo. A mira do mouse pisca ao receber um novo acerto confirmado. Para testar, dispare enquanto ativa a fumaça e confira a silhueta durante o recuo. Uma eliminação de terceiros não deve interromper a câmera de retorno.
+
+### Camuflagem
+
+Na garagem, escolha Original, Mata, Deserto, Ártica, Urbana ou Basalto. O navegador guarda a pintura em `tank-camo`, separada do modelo em `tank-paint`. Durante a contagem online a seleção também fica disponível. É uma preferência visual local, sem transmissão aos demais jogadores. Os seis conjuntos de placas e acessórios preservam a geometria de colisão.

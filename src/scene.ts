@@ -1,3 +1,5 @@
+import { camouflage } from './livery';
+import { plating } from './plating';
 import { attackerOf, particleMask } from './visibility';
 import { battlefield } from './battlefield';
 import type { Combat } from './combat';
@@ -42,6 +44,7 @@ export function scene(
   field = 0,
   renderer = new T.WebGLRenderer({ antialias: true }),
   variant = 0,
+  pattern = 0,
 ) {
   const walls = fields[field];
   const canvas = renderer.domElement;
@@ -202,6 +205,7 @@ export function scene(
   const shadeMap = new T.CanvasTexture(shadeCanvas);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const paintMap = wornPaint();
+  const camo = camouflage();
   const soilTint = new T.Color([0x75522e, 0x827465, 0xc89454, 0xceebff][field]);
   const tanks = names.map((name, id) => {
     const mine = id === playerId;
@@ -308,9 +312,56 @@ export function scene(
     });
     scars.visible = false;
     turret.add(scars);
+    const soil = deposits(hull.material, soilTint);
+    if (mine) {
+      camo.bind(hull, paint);
+      camo.bind(turret, paint);
+    }
+    const plates = Array.from({ length: mine ? 6 : 1 }, (_, index) => {
+      const part = assembly((p) => plating(p, mine ? index : id, paint));
+      weatherArmor(part, paintMap);
+      if (mine) camo.bind(part, paint);
+      chassis.add(part);
+      return part;
+    });
     const kit = mine
       ? Array.from({ length: 6 }, (_, i) => {
           const accessory = assembly((p) => {
+            if (i === 0 || i === 4) {
+              // Broad bustle and open storage rails on heavier turret profiles.
+              const rear = i === 4 ? -1.36 : -1.19;
+              p(box(1.65, 0.36, 0.67), paint, 0, 1.55, rear + 0.27);
+              for (const y of [1.58, 1.74]) p(box(1.82, 0.036, 0.038), 0x383a33, 0, y, rear - 0.14);
+              for (let j = -2; j <= 2; j++) p(box(0.04, 0.31, 0.04), 0x383a33, 0.435 * j, 1.62, rear - 0.14);
+            }
+            if (i === 4 || i === 5)
+              for (const side of [-1, 1]) {
+                const heavy = i === 4;
+                p(
+                  box(heavy ? 0.49 : 0.35, heavy ? 0.48 : 0.32, heavy ? 1.41 : 1.17).rotateY(-side * 0.16),
+                  paint,
+                  side * 0.85,
+                  1.57,
+                  -0.11,
+                  0.07,
+                );
+                for (let j = 0; j < 3; j++)
+                  p(
+                    new T.CylinderGeometry(0.06, 0.06, 0.3, 8),
+                    0x343531,
+                    side * (heavy ? 1.07 : 0.94),
+                    1.78,
+                    -0.57 + j * 0.17,
+                    0.62,
+                  );
+              }
+            if (i === 2)
+              for (const side of [-1, 1]) {
+                for (let j = 0; j < 4; j++) {
+                  const a = side * (0.35 + j * 0.35);
+                  p(box(0.3, 0.26, 0.18).rotateY(a), paint, Math.sin(a) * 0.9, 1.55, Math.cos(a) * 0.9);
+                }
+              }
             if (i === 2 || i === 4) {
               p(box(0.14, 0.42, 0.13), 0x333735, 0.25, 2.12, -0.28);
               p(box(0.18, 0.17, 0.55), 0x3d412d, 0.25, 2.35, -0.2);
@@ -319,36 +370,27 @@ export function scene(
             for (const side of [-1, 1]) {
               if (i === 0 || i === 3)
                 for (let j = 0; j < 4; j++)
-                  p(
-                    box(0.17, 0.43, 0.32),
-                    i === 0 ? 0x947e54 : 0x41512b,
-                    side * 0.99,
-                    1.55,
-                    j * 0.34 - 0.55,
-                    0.12,
-                  );
+                  p(box(0.17, 0.43, 0.32), paint, side * 0.99, 1.55, j * 0.34 - 0.55, 0.12);
               if (i === 1 || i === 5)
-                p(
-                  box(0.53, 0.33, 0.72).rotateY(-side * 0.38),
-                  i === 1 ? 0x4a5736 : 0x818f91,
-                  side * 0.56,
-                  1.55,
-                  0.63,
-                  0.26,
-                );
+                p(box(0.53, 0.33, 0.72).rotateY(-side * 0.38), paint, side * 0.56, 1.55, 0.63, 0.26);
             }
           });
+          weatherArmor(accessory, paintMap);
+          camo.bind(accessory, paint);
           turret.add(accessory);
           return accessory;
         })
       : [];
-    const choose = (n: number) => {
+    const choose = (n: number, livery = 0) => {
+      camo.select(livery);
+      plates.forEach((part, i) => (part.visible = i === n));
+      for (const part of [plates[n], kit[n], hull]) customize(part, n, false, livery !== 0);
       kit.forEach((part, i) => (part.visible = i === n));
       scars.position.y = 0.3 * ([1, 0.91, 0.78, 0.9, 1.04, 0.8][n] - 1);
-      customize(hull, n, false);
-      customize(turret, n, true);
+      customize(turret, n, true, livery !== 0);
     };
-    if (mine) choose(variant);
+    if (mine) choose(variant, pattern);
+    else customize(turret, id, true);
     chassis.add(hull, turret, tracks.belt, wheels.wheels);
     group.add(chassis, contact, ring);
     world.add(group);
@@ -365,7 +407,7 @@ export function scene(
       choose,
       wheels,
       scars,
-      soil: deposits(hull.material, soilTint),
+      soil,
       suspension: new Suspension(),
       turret,
       label,
@@ -674,7 +716,7 @@ export function scene(
       );
       camera.lookAt(anchor.x, h + 1, anchor.z);
       camera.translateX(portrait ? 0 : -distance * camera.aspect * 0.178);
-      if (portrait) camera.translateY(-distance * 0.18);
+      if (portrait) camera.translateY(-distance * 0.233);
       haze.near = distance + 1;
       haze.far = distance + 24;
     }
@@ -867,6 +909,7 @@ export function scene(
     releaseForest();
     weather.dispose();
     materials.dispose();
+    camo.dispose();
     paintMap.dispose();
     shadeMap.dispose();
     glowMap.dispose();

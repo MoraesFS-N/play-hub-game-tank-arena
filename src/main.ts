@@ -1,3 +1,4 @@
+import { liveries, savedLivery } from './livery';
 import { tactical, report, classInfo } from './tactical';
 import { classes, fresh } from './combat';
 
@@ -69,6 +70,7 @@ async function boot() {
     'Kestrel • Mk IV',
     'Neve • Type 10',
   ];
+  let pattern = savedLivery(localStorage.getItem('tank-camo'));
   let variant = Number(localStorage.getItem('tank-paint')) || 0;
   if (!Number.isInteger(variant) || variant < 0 || variant >= models.length) variant = 0;
   const describe = () => {
@@ -80,7 +82,7 @@ async function boot() {
   };
   describe();
   let field = 0;
-  let view = scene(state, playerId, online, 0, undefined, variant);
+  let view = scene(state, playerId, online, 0, undefined, variant, pattern);
   for (const surface of [view.canvas, panel] as HTMLElement[]) {
     let drag: number | undefined;
     surface.addEventListener('pointerdown', (e) => {
@@ -108,7 +110,7 @@ async function boot() {
       local.walls = fields[field];
       local.wet = field === 3;
     }
-    view = scene(state, playerId, online, field, view.renderer, variant);
+    view = scene(state, playerId, online, field, view.renderer, variant, pattern);
     fieldTitle.textContent =
       fieldNames[field].toUpperCase() + (online ? ' / MULTIPLAYER' : ' / TREINO LOCAL');
     fieldLabel.textContent = fieldNames[field];
@@ -135,10 +137,42 @@ async function boot() {
         variant = (variant + (i ? 1 : -1) + models.length) % models.length;
         localStorage.setItem('tank-paint', String(variant));
         describe();
-        view.changeModel(variant);
+        view.changeModel(variant, pattern);
         view.render(0);
       }),
   );
+  const swatches = document.createElement('div');
+  swatches.id = 'liveries';
+  swatches.setAttribute('role', 'group');
+  swatches.setAttribute('aria-label', 'Camuflagem');
+  const caption = document.createElement('span');
+  caption.setAttribute('aria-live', 'polite');
+  swatches.append(caption);
+  const choices = liveries.map(({ name, colors }, index) => {
+    const button = document.createElement('button');
+    button.title = name;
+    button.setAttribute('aria-label', name);
+    button.style.background =
+      index === 0
+        ? 'linear-gradient(135deg,#343f39 46%,#ece7ce 47% 53%,#343f39 54%)'
+        : `linear-gradient(125deg,${colors[0]} 37%,${colors[1]} 38% 68%,${colors[2]} 69%)`;
+    button.onclick = () => {
+      if (online ? count <= 0 : begun) return;
+      pattern = index;
+      localStorage.setItem('tank-camo', String(pattern));
+      refreshPattern();
+      view.changeModel(variant, pattern);
+      view.render(0);
+    };
+    swatches.append(button);
+    return button;
+  });
+  function refreshPattern() {
+    caption.textContent = liveries[pattern].name;
+    choices.forEach((choice, i) => choice.setAttribute('aria-pressed', String(pattern === i)));
+  }
+  refreshPattern();
+  garage.insertBefore(swatches, garage.lastElementChild);
   if (online && context) {
     document.body.append(garage);
     view.setWeather(modes[context.matchId.charCodeAt(0) % 3]);
