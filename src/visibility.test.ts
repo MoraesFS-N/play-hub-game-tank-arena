@@ -4,9 +4,9 @@ import { horizontalLimit, protectChassis } from './visibility';
 
 it('keeps even inactive player accessories above cover without revealing enemies', () => {
   const chassis = new T.Group();
-  const turret = new T.Mesh();
-  const spare = new T.Mesh();
-  const enemy = new T.Mesh();
+  const turret = new T.Mesh(undefined, new T.MeshBasicMaterial());
+  const spare = new T.Mesh(undefined, new T.MeshBasicMaterial());
+  const enemy = new T.Mesh(undefined, new T.MeshBasicMaterial());
   spare.visible = false;
   turret.add(spare);
   chassis.add(turret);
