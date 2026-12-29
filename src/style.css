@@ -334,3 +334,109 @@ progress.loading {
 main:not([hidden]) ~ .label {
   visibility: hidden;
 }
+@font-face {
+  font-family: Barlow;
+  src: url('/barlow.woff2') format('woff2');
+  font-display: swap;
+}
+strong,
+h1,
+#start,
+#hud b,
+output {
+  font-family: Barlow, Impact, sans-serif;
+}
+h1 {
+  font-size: clamp(46px, 9vw, 132px);
+  letter-spacing: -0.025em;
+  line-height: 1;
+  margin: 0.1em 0 0.22em;
+}
+main {
+  padding-left: 7vw;
+  background:
+    linear-gradient(90deg, #07100ff5, #0b1312a8 38%, transparent 73%),
+    linear-gradient(0deg, #07100f80, transparent 30%);
+}
+small {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+}
+small:before {
+  content: '';
+  width: 26px;
+  height: 14px;
+  transform: skew(-18deg);
+  background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 9px);
+}
+#start {
+  font-size: 21px;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  transition: background 0.18s;
+}
+#start:after {
+  content: '';
+  border-left: 10px solid currentColor;
+  border-block: 7px solid transparent;
+}
+#start[hidden] {
+  display: none;
+}
+body:has(main:not([hidden])) aside {
+  left: auto;
+  right: 14px;
+  transform: none;
+  z-index: 4;
+  gap: 6px;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+body:has(main:not([hidden])) aside :is(strong, #score) {
+  display: none;
+}
+body:has(main:not([hidden])) aside button {
+  background: #101610ce;
+}
+#hud div:first-child:after {
+  content: '';
+  height: 5px;
+  background: linear-gradient(90deg, #aada82 var(--armor), #51564c var(--armor));
+}
+#hud.critical div:first-child:after {
+  background: #ff6743;
+}
+.label:not(.own):after {
+  background: linear-gradient(90deg, #ff744a var(--hp), #282b25 var(--hp));
+}
+@media (max-aspect-ratio: 8/9) {
+  main {
+    justify-content: flex-end;
+    padding: 0 6vw 7vh;
+    background: linear-gradient(0deg, #07100f 12%, #07100fd9 37%, transparent 66%);
+  }
+  h1 {
+    font-size: min(15vw, 10vh);
+  }
+  small {
+    font-size: 10px;
+  }
+}
+@media (max-height: 500px) {
+  h1 {
+    font-size: 42px;
+  }
+}
+@media (min-aspect-ratio: 8/9) {
+  main p {
+    max-width: 42vw;
+    font-size: clamp(12px, 1.45vw, 16px);
+  }
+}

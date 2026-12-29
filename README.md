@@ -39,3 +39,11 @@ O botão de alto-falante controla motores, disparos e explosões. O navegador pr
 As esteiras consideram deslocamento e giro do casco. A destruição usa camadas de fumaça e fragmentos com gravidade. Sob carga persistente, o jogo reduz a resolução interna e a quantidade de gotas e partículas. A recuperação exige uma janela mais longa de quadros rápidos.
 
 No treino, os bots procuram caminhos curtos até pontos fora da linha de tiro durante a recarga e voltam ao confronto quando podem disparar.
+
+### Terreno e materiais
+
+A malha tem amostras a cada 0,5 unidade. A mira, o apoio do casco, os rastros e os marcadores usam os mesmos triângulos do terreno. As ondulações são visuais e as bases das coberturas permanecem planas. O relevo não bloqueia projéteis nem altera a velocidade. A câmera de apresentação só aparece antes do treino.
+
+O solo e a pintura procedurais continuam disponíveis durante o carregamento dos mapas locais. Usamos [Grass Path 2](https://polyhaven.com/a/grass_path_2) para a cor e as normais do terreno e [Rusty Metal 02](https://polyhaven.com/a/rusty_metal_02) para as normais e a rugosidade da blindagem. Os quatro JPEGs de 1K em `public/textures` são [CC0 do Poly Haven](https://polyhaven.com/license). A fonte Barlow Condensed é distribuída com sua licença OFL em `public/barlow-license.txt`.
+
+Uma luz pontual compartilhada ilumina superfícies próximas ao disparo ou impacto mais intenso. Fumaça, poeira e clarões reutilizam partículas. O modo de movimento reduzido desativa a luz de explosão e a oscilação da câmera de abertura.

@@ -73,6 +73,7 @@ export function wornPaint() {
     brush.fill();
   }
   const map = new T.CanvasTexture(canvas);
+  map.wrapS = map.wrapT = T.RepeatWrapping;
   map.colorSpace = T.SRGBColorSpace;
   return map;
 }
@@ -80,9 +81,21 @@ export function wornPaint() {
 export function weatherArmor(mesh: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>, paint: T.Texture) {
   const positions = mesh.geometry.attributes.position;
   const uv = new Float32Array(positions.count * 2);
-  for (let i = 0; i < positions.count; i++) {
-    uv[2 * i] = 0.5 + positions.getX(i) / 4;
-    uv[2 * i + 1] = 0.36 + positions.getZ(i) / 5.4;
+  // The merged armour is non-indexed. Project each triangle along its dominant axis.
+  const a = new T.Vector3(),
+    b = new T.Vector3(),
+    c = new T.Vector3();
+  for (let i = 0; i < positions.count; i += 3) {
+    a.fromBufferAttribute(positions, i);
+    b.fromBufferAttribute(positions, i + 1).sub(a);
+    c.fromBufferAttribute(positions, i + 2).sub(a);
+    const n = b.cross(c);
+    const side = Math.abs(n.x) > Math.max(Math.abs(n.y), Math.abs(n.z));
+    const top = !side && Math.abs(n.y) > Math.abs(n.z);
+    for (let j = i; j < i + 3; j++) {
+      uv[2 * j] = 0.5 + (side ? positions.getZ(j) : positions.getX(j)) / 3;
+      uv[2 * j + 1] = 0.36 + (top ? positions.getZ(j) : positions.getY(j)) / 3;
+    }
   }
   mesh.geometry.setAttribute('uv', new T.BufferAttribute(uv, 2));
   mesh.material.map = paint;

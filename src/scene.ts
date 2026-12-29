@@ -1,3 +1,6 @@
+import { surfaces } from './materials';
+import { forest } from './forest';
+import { drape, elevation, footing, terrainMesh } from './relief';
 import { belts, weatherArmor, wornPaint } from './armor';
 import { Quality } from './quality';
 import { sky } from './weather';
@@ -40,8 +43,12 @@ export function scene(state: SceneState, playerId = 0, online = false) {
   sun.shadow.radius = 2;
   sun.shadow.normalBias = 0.045;
   world.add(sun, new T.HemisphereLight(0xc1dafa, 0x79644f, 1.8));
-  const floor = new T.Mesh(new T.PlaneGeometry(192, 192), ground());
-  floor.rotation.x = -Math.PI / 2;
+  const bounce = new T.DirectionalLight(0xffefd4, 0.98);
+  bounce.position.set(16, 9, 25);
+  world.add(bounce);
+  const floor = new T.Mesh(terrainMesh(), ground());
+
+  const materials = surfaces(floor.material);
   floor.receiveShadow = true;
   world.add(floor);
   const weather = sky(world, sun, floor.material, haze);
@@ -134,58 +141,30 @@ export function scene(state: SceneState, playerId = 0, online = false) {
       });
     }),
   );
-  const grove = assembly((part) => {
-    let seed = 153;
-    const random = () => (seed = Math.imul(16807, seed) >>> 0) / 4294967296;
-    for (let i = 0; i < 225; i++) {
-      const x = random() * 96 - 48,
-        z = (42 + random() * 8) * (i % 2 ? 1 : -1),
-        h = 2.4 + random() * 5;
-      const tx = i % 4 < 2 ? x : z,
-        tz = i % 4 < 2 ? z : x;
-      part(box(0.34, 1.7, 0.34), 0x463427, tx, 0.85, tz);
-      for (let k = 0; k < 5; k++) {
-        const crown = new T.ConeGeometry(h * (0.29 - 0.042 * k), h * 0.48, 16, 1, true);
-        const pos = crown.attributes.position;
-        for (let j = 0; j < pos.count; j++) {
-          if (pos.getY(j) > 0) continue;
-          const scale = (j % 2 ? 0.66 : 1) * (0.92 + random() * 0.16);
-          pos.setXYZ(
-            j,
-            pos.getX(j) * scale,
-            pos.getY(j) + h * (j % 2 ? 0.12 : 0) + random() * 0.18,
-            pos.getZ(j) * scale,
-          );
+  const releaseForest = forest(world, wind);
+  // Posts sit outside the driveable square and follow the embankment.
+  world.add(
+    assembly((part) => {
+      for (let edge = 0; edge < 4; edge++) {
+        const sign = edge % 2 === 0 ? 1 : -1;
+        const alongX = edge < 2;
+        for (let k = -40; k <= 40; k += 4) {
+          const x = alongX ? k : 40.6 * sign,
+            z = alongX ? 40.6 * sign : k;
+          const h = elevation(x, z);
+          part(box(0.19, 1.55, 0.19), 0x4c3d2a, x, h + 0.58, z);
+          part(box(0.2, 0.19, 0.2), 0xe8af45, x, h + 1.17, z);
+          if (k === 40) continue;
+          const end = elevation(x + (alongX ? 4 : 0), z + (alongX ? 0 : 4));
+          for (const tier of [0.45, 0.94]) {
+            const beam = box(Math.hypot(4, end - h), 0.13, 0.1).rotateZ(Math.atan2(end - h, 4));
+            if (!alongX) beam.rotateY(-Math.PI / 2);
+            part(beam, 0x66503b, x + (alongX ? 2 : 0), (h + end) / 2 + tier, z + (alongX ? 0 : 2));
+          }
         }
-        part(
-          crown.rotateY(random() * 6),
-          [0x1f372c, 0x294437, 0x325340, 0x425f44, 0x607947][k],
-          tx,
-          h * (0.34 + 0.13 * k),
-          tz,
-        );
       }
-    }
-  });
-  const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
-  grove.customDepthMaterial = depth;
-  for (const material of [grove.material, depth]) {
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.windTime = wind;
-      shader.vertexShader =
-        'uniform float windTime;\n' +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          `
-        #include <begin_vertex>
-        float sway=smoothstep(1.3,7.0,position.y);
-        transformed.x+=sway*0.32*sin(windTime*1.6+position.z*0.37+position.x*0.2);
-        transformed.z+=sway*0.14*sin(windTime+position.x*0.45);
-      `,
-        );
-    };
-  }
-  world.add(grove);
+    }),
+  );
   const shadeCanvas = document.createElement('canvas');
   shadeCanvas.width = shadeCanvas.height = 64;
   const shade = shadeCanvas.getContext('2d')!;
@@ -230,7 +209,20 @@ export function scene(state: SceneState, playerId = 0, online = false) {
         }
         p(new T.TorusGeometry(0.1, 0.033, 5, 9), 0x817966, s * 0.68, 0.72, -1.62, Math.PI / 2);
         p(box(0.28, 0.18, 2.9), paint, s * 0.9, 1, 0);
-        p(box(0.24, 0.16, 0.15), 0xffdd91, s * 0.72, 1.16, 1.52);
+        p(box(0.3, 0.22, 0.18), 0x292c24, s * 0.72, 1.16, 1.53);
+        p(new T.CylinderGeometry(0.088, 0.088, 0.025, 10), 0xffdd91, s * 0.72, 1.16, 1.63, Math.PI / 2);
+        p(new T.TorusGeometry(0.085, 0.016, 5, 12), 0x827f6c, s * 0.72, 1.16, 1.65);
+        p(new T.TorusGeometry(0.083, 0.025, 6, 10), 0x878371, s * 0.56, 0.76, 1.65);
+        for (let j = 0; j < 4; j++)
+          p(box(0.54, 0.055, 0.035), 0x524f47, s * trackOffset, 0.17 + j * 0.19, 1.68);
+        for (let j = -2; j <= 2; j++)
+          p(
+            new T.CylinderGeometry(0.076, 0.076, 0.067, 8).rotateZ(Math.PI / 2),
+            0x746e59,
+            s * 1.32,
+            0.45,
+            j * 0.59,
+          );
       }
       for (let j = 0; j < 5; j++) p(box(1.2, 0.15, 0.08), 0x242726, 0, 1.22, -1.45 + j * 0.12);
     });
@@ -261,16 +253,22 @@ export function scene(state: SceneState, playerId = 0, online = false) {
       }
       p(new T.CylinderGeometry(0.21, 0.26, 0.95, 12), paint, 0, 1.58, 1.13, Math.PI / 2);
       p(new T.CylinderGeometry(0.115, 0.15, 2.4, 12), 0x343732, 0, 1.58, 1.75, Math.PI / 2);
-      p(box(0.34, 0.35, 0.43), 0x222222, 0, 1.58, 2.9);
+      p(new T.CylinderGeometry(0.18, 0.155, 0.44, 12), 0x47463e, 0, 1.58, 2.9, Math.PI / 2);
+      p(new T.TorusGeometry(0.143, 0.032, 6, 14), 0x746e61, 0, 1.58, 3.12);
+      p(new T.CircleGeometry(0.12, 14), 0x080807, 0, 1.58, 3.121);
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 3; j++) p(box(0.04, 0.085, 0.05), 0x0d0d0c, side * 0.16, 1.58, 2.8 + j * 0.1);
+      }
       p(box(0.26, 0.03, 1.18), mine ? 0x65e4ff : 0xea7149, 0.36, 1.89, 0);
     });
     for (const mesh of [hull, turret]) {
       weatherArmor(mesh, paintMap);
+      materials.armor.push(mesh.material);
       mesh.material.roughness = 0.56;
       mesh.material.metalness = 0.23;
     }
     const contact = new T.Mesh(
-      new T.PlaneGeometry(4, 5),
+      new T.PlaneGeometry(4, 5, 8, 10).rotateX(-Math.PI / 2),
       new T.MeshBasicMaterial({
         map: shadeMap,
         transparent: true,
@@ -279,13 +277,13 @@ export function scene(state: SceneState, playerId = 0, online = false) {
       }),
     );
     contact.rotation.order = 'YXZ';
-    contact.rotation.x = -Math.PI / 2;
+
     contact.position.y = 0.018;
     const ring = new T.Mesh(
-      new T.RingGeometry(2, 2.08, 48),
+      new T.RingGeometry(1.86, 1.935, 64).rotateX(-Math.PI / 2),
       new T.MeshBasicMaterial({ color: mine ? 0x68edff : 0xff673f }),
     );
-    ring.rotation.x = -Math.PI / 2;
+
     ring.position.y = 0.04;
     const group = new T.Group();
     const chassis = new T.Group();
@@ -294,7 +292,7 @@ export function scene(state: SceneState, playerId = 0, online = false) {
     group.add(chassis, contact, ring);
     world.add(group);
     const label = document.createElement('div');
-    label.className = 'label';
+    label.className = mine ? 'label own' : 'label';
     label.textContent = name;
     label.hidden = true;
     document.body.append(label);
@@ -319,9 +317,8 @@ export function scene(state: SceneState, playerId = 0, online = false) {
   shots.frustumCulled = false;
   world.add(shots);
   const fx = Array.from({ length: 40 }, () => {
-    const m = new T.Mesh(
-      new T.IcosahedronGeometry(1),
-      new T.MeshBasicMaterial({ transparent: true, depthWrite: false }),
+    const m = new T.Sprite(
+      new T.SpriteMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending }),
     );
     world.add(m);
     return { m, age: 1, size: 0, flash: false };
@@ -331,11 +328,49 @@ export function scene(state: SceneState, playerId = 0, online = false) {
   const ctx = mist.getContext('2d')!,
     gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
   gradient.addColorStop(0, 'white');
-  gradient.addColorStop(1, 'transparent');
+  gradient.addColorStop(1, '#ffffff00');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 64, 64);
+  for (let i = 0; i < 100; i++) {
+    const angle = i * 2.4,
+      r = 21 * Math.sqrt(Math.random()),
+      radius = 4 + Math.random() * 7;
+    const x = 32 + r * Math.cos(angle),
+      y = 32 + r * Math.sin(angle);
+    const wisp = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    wisp.addColorStop(0, '#ffffff55');
+    wisp.addColorStop(1, '#ffffff00');
+    ctx.fillStyle = wisp;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
   const cloudMap = new T.CanvasTexture(mist);
-  // Bounded batches for sparks and debris. No point lights or postprocessing pass.
+  const glow = mist.cloneNode() as HTMLCanvasElement;
+  const paint = glow.getContext('2d')!;
+  const fireball = paint.createRadialGradient(32, 32, 0, 32, 32, 32);
+  fireball.addColorStop(0, '#ffffff');
+  fireball.addColorStop(0.14, '#fff7bc');
+  fireball.addColorStop(0.27, '#ffac32cc');
+  fireball.addColorStop(0.54, '#ff640044');
+  fireball.addColorStop(1, '#ff450000');
+  paint.fillStyle = fireball;
+  paint.fillRect(0, 0, 64, 64);
+  const glowMap = new T.CanvasTexture(glow);
+  for (const f of fx) f.m.material.map = glowMap;
+  const halos = new T.InstancedMesh(
+    new T.PlaneGeometry(1.55, 1.55),
+    new T.MeshBasicMaterial({
+      map: glowMap,
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+    64,
+  );
+  halos.frustumCulled = false;
+  world.add(halos);
+  // Keep a single short-lived light for the strongest blast.
+  const flash = new T.PointLight(0xffa04a, 0, 9, 2);
+  world.add(flash);
   const embers = new T.InstancedMesh(
     new T.IcosahedronGeometry(0.062),
     new T.MeshBasicMaterial({ color: 0xffb748 }),
@@ -368,7 +403,7 @@ export function scene(state: SceneState, playerId = 0, online = false) {
       const angle = Math.random() * Math.PI * 2,
         speed = 2 + Math.random() * (death ? 7 : 4);
       bit.scrap = death && i % 3 === 0;
-      bit.p.set(e.x, 1.55, e.z);
+      bit.p.set(e.x, elevation(e.x, e.z) + 1.55, e.z);
       bit.v.set(Math.sin(angle) * speed, Math.random() * (death ? 6 : 3), Math.cos(angle) * speed);
       bit.life = 0.14 + Math.random() * (death ? 0.56 : 0.19);
     }
@@ -386,9 +421,10 @@ export function scene(state: SceneState, playerId = 0, online = false) {
     const f = clouds[cloudIndex++ % clouds.length];
     f.life = 1;
     f.smoke = smoke;
+    f.sprite.material.rotation = Math.random() * Math.PI * 2;
     f.blast = false;
     f.owner = owner;
-    f.sprite.position.set(x, y, z);
+    f.sprite.position.set(x, y + elevation(x, z), z);
     f.sprite.material.color.set(
       smoke ? (owner !== undefined && (state.tanks[owner]?.hp ?? 100) < 50 ? 0x171819 : 0x534e48) : 0xbda57b,
     );
@@ -415,7 +451,12 @@ export function scene(state: SceneState, playerId = 0, online = false) {
         }
       }
       f.size = e.type === 'death' ? 3 : e.type === 'hit' ? 1 : 0.52;
-      f.m.position.set(e.x, 1.5, e.z);
+      f.m.position.set(e.x, 1.5 + elevation(e.x, e.z), e.z);
+      const energy = e.type === 'death' ? 210 : e.type === 'fire' ? 64 : 32;
+      if (!reduceMotion.matches && energy >= flash.intensity) {
+        flash.position.copy(f.m.position);
+        flash.intensity = energy;
+      }
     }
   }
   function resize() {
@@ -435,8 +476,13 @@ export function scene(state: SceneState, playerId = 0, online = false) {
     plane = new T.Plane(new T.Vector3(0, 1, 0), -1.58);
   function aim(x: number, y: number) {
     ray.setFromCamera(ndc.set((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight), camera);
-    const pos = ray.ray.intersectPlane(plane, point),
-      me = state.tanks[playerId];
+    const me = state.tanks[playerId];
+    plane.constant = -(1.58 + (me ? elevation(me.x, me.z) : 0));
+    let pos = ray.ray.intersectPlane(plane, point);
+    for (let i = 0; pos && i < 4; i++) {
+      plane.constant = -(1.58 + elevation(pos.x, pos.z));
+      pos = ray.ray.intersectPlane(plane, point);
+    }
     return pos && me ? Math.atan2(pos.x - me.x, pos.z - me.z) : (me?.aim ?? 0);
   }
   const trails = tracks(world, tanks.length, online ? playerId : undefined);
@@ -444,6 +490,7 @@ export function scene(state: SceneState, playerId = 0, online = false) {
   function beforeStep() {
     last = state.tanks.map((t) => t && { ...t });
   }
+  let preview = !online;
   let follow = false;
   let x = 0,
     z = 0;
@@ -462,6 +509,7 @@ export function scene(state: SceneState, playerId = 0, online = false) {
       return online ? pose : { ...pose, ...fitHull(pose.x, pose.z, pose.yaw, walls) };
     });
     const me = poses[playerId];
+    if (preview && me) poses[playerId] = { ...me, x: camera.aspect < 0.89 ? -17 : -9, z: -34 };
     if (me) {
       const lead = reduceMotion.matches ? 0 : 0.14;
       const weight = follow && !reduceMotion.matches ? 1 - Math.exp(-dt * 10) : 1;
@@ -473,16 +521,36 @@ export function scene(state: SceneState, playerId = 0, online = false) {
     }
     const scale = Math.max(1, Math.min(1.65, 1 / camera.aspect));
     // Portrait raises the camera. Keep the same clear distance around the player.
-    if (quality.sample(dt)) resize();
+    if (!preview && quality.sample(dt)) resize();
     if (!reduceMotion.matches) wind.value += dt;
     weather.update(dt, x, z, scale, quality.level, reduceMotion.matches);
-    camera.position.set(x, 29 * scale, z + 21 * scale);
-    camera.lookAt(x, 0, z);
+    const height = elevation(x, z) * 0.5;
+    camera.position.set(x, height + 29 * scale, z + 21 * scale);
+    camera.lookAt(x, height, z);
+    if (preview && me) {
+      // Stage the actual playable chassis in the north clearing.
+      const portrait = camera.aspect < 0.89;
+      const distance = portrait ? 6.3 / camera.aspect : Math.max(7.1, 8.9 / camera.aspect);
+      const drift = reduceMotion.matches ? 0 : Math.sin(wind.value * 0.24) * 0.085;
+      const angle = 0.84 + drift;
+      const anchor = poses[playerId]!;
+      const h = elevation(anchor.x, anchor.z);
+      camera.position.set(
+        anchor.x + distance * Math.sin(angle),
+        h + 3.25 + distance * 0.16,
+        anchor.z + distance * Math.cos(angle),
+      );
+      camera.lookAt(anchor.x, h + 1, anchor.z);
+      camera.translateX(portrait ? 0 : -distance * camera.aspect * 0.178);
+      if (portrait) camera.translateY(-distance * 0.18);
+      haze.near = distance + 1;
+      haze.far = distance + 24;
+    }
     camera.updateMatrixWorld();
     tanks.forEach((model, i) => {
       const { group, turret, label, ring } = model;
       const t = poses[i];
-      if (!t?.hp) {
+      if (!t?.hp || (preview && i !== playerId)) {
         model.tracks.reset();
         model.suspension.reset();
         group.visible = false;
@@ -491,13 +559,32 @@ export function scene(state: SceneState, playerId = 0, online = false) {
         return;
       }
       model.tracks.update(t, dt);
-      group.position.set(t.x, 0, t.z);
+      const groundPose = footing(t.x, t.z, t.yaw);
+      const base = groundPose.y - 0.025;
+      if (
+        !group.visible ||
+        group.position.x !== t.x ||
+        group.position.z !== t.z ||
+        model.contact.rotation.y !== t.yaw
+      ) {
+        drape(model.contact.geometry, t.x, base, t.z, t.yaw);
+        drape(ring.geometry, t.x, base, t.z, 0);
+      }
+      group.position.set(t.x, base, t.z);
       group.visible = true;
+      ring.visible = !preview;
+      if (preview) group.rotation.y = 0.04;
+      else group.rotation.y = 0;
       model.contact.rotation.y = t.yaw;
       if (!reduceMotion.matches) model.suspension.update(t, dt);
       else model.suspension.reset();
-      model.chassis.rotation.set(model.suspension.pitch, t.yaw, model.suspension.roll, 'YXZ');
-      turret.rotation.y = t.aim - t.yaw;
+      model.chassis.rotation.set(
+        groundPose.pitch + model.suspension.pitch,
+        t.yaw,
+        groundPose.roll + model.suspension.roll,
+        'YXZ',
+      );
+      turret.rotation.y = preview ? 0.33 + 0.06 * Math.sin(wind.value * 0.32) : t.aim - t.yaw;
       const kick =
         (reduceMotion.matches ? 0.06 : 0.28) * Math.max(0, 1 - (reloadSeconds - t.cooldown) / 0.16) ** 2;
       turret.position.set(-Math.sin(turret.rotation.y) * kick, 0, -Math.cos(turret.rotation.y) * kick);
@@ -519,7 +606,7 @@ export function scene(state: SceneState, playerId = 0, online = false) {
         puff(t.x - 1.15 * Math.sin(t.yaw), 1.35, t.z - 1.15 * Math.cos(t.yaw), true, i);
       }
       ring.material.color.set(t.shield > 0 ? 0xfff5ac : i === playerId ? 0x68edff : 0xff673f);
-      const v = point.set(t.x, 3, t.z - 1).project(camera);
+      const v = point.set(t.x, base + 3, t.z - 1).project(camera);
       label.hidden = Math.abs(v.x) > 1 || Math.abs(v.y) > 1;
       const name = t.name ?? names[i];
       if (label.textContent !== name) label.textContent = name;
@@ -530,9 +617,18 @@ export function scene(state: SceneState, playerId = 0, online = false) {
     shots.count = Math.min(64, state.shots.length);
     for (let i = 0; i < shots.count; i++) {
       const shot = state.shots[i];
-      shots.setMatrixAt(i, stamp.makeTranslation(shot.x, 1.5, shot.z));
+      shots.setMatrixAt(i, stamp.makeTranslation(shot.x, elevation(shot.x, shot.z) + 1.5, shot.z));
     }
-    if (shots.count) shots.instanceMatrix.needsUpdate = true;
+    halos.count = shots.count;
+    if (shots.count) {
+      shots.instanceMatrix.needsUpdate = true;
+      const billboard = new T.Matrix4();
+      for (let i = 0; i < shots.count; i++) {
+        shots.getMatrixAt(i, stamp);
+        halos.setMatrixAt(i, billboard.makeRotationFromQuaternion(camera.quaternion).copyPosition(stamp));
+      }
+      halos.instanceMatrix.needsUpdate = true;
+    }
     debris.count = 0;
     embers.count = 0;
     for (const bit of fragments) {
@@ -542,7 +638,7 @@ export function scene(state: SceneState, playerId = 0, online = false) {
       bit.p.y -= 4.905 * dt * dt;
       bit.v.y -= 9.81 * dt;
       const size = T.MathUtils.clamp(bit.life * 9, 0, 1);
-      if (bit.p.y < 0.08) {
+      if (bit.p.y < elevation(bit.p.x, bit.p.z) + 0.08) {
         bit.life = 0;
         continue;
       }
@@ -558,10 +654,10 @@ export function scene(state: SceneState, playerId = 0, online = false) {
       f.age += dt * (f.flash ? 7 : 2);
       f.m.visible = f.age < 1;
       if (f.m.visible) {
-        f.m.scale.setScalar(f.size * (0.35 + f.age));
+        f.m.scale.setScalar(f.size * (3.6 + f.age * 1.9));
         f.m.position.y += dt * 3;
         f.m.material.color.set(f.flash || f.age < 0.2 ? 0xffda64 : f.age < 0.5 ? 0xec6924 : 0x403931);
-        f.m.material.opacity = 1 - f.age;
+        f.m.material.opacity = (1 - f.age) ** 1.6;
       }
     }
     for (const f of clouds) {
@@ -569,6 +665,7 @@ export function scene(state: SceneState, playerId = 0, online = false) {
       f.life -= dt * (f.smoke ? 0.78 : 1.65);
       f.sprite.visible = f.life > 0;
       if (!f.sprite.visible) continue;
+      f.sprite.material.rotation += dt * 0.38;
       if (f.blast) {
         f.sprite.material.color.set(
           f.life > 0.82 ? 0xffed96 : f.life > 0.64 ? 0xff7621 : f.life > 0.48 ? 0xa54822 : 0x242428,
@@ -585,6 +682,7 @@ export function scene(state: SceneState, playerId = 0, online = false) {
       f.sprite.position.y += dt * (f.smoke ? 2.5 : 0.62);
     }
     renderer.render(world, camera);
+    flash.intensity *= Math.exp(-dt * 16);
   }
   function dispose() {
     window.removeEventListener('resize', resize);
@@ -599,14 +697,28 @@ export function scene(state: SceneState, playerId = 0, online = false) {
     });
     floor.material.map?.dispose();
     floor.material.bumpMap?.dispose();
-    depth.dispose();
+    releaseForest();
     weather.dispose();
+    materials.dispose();
     paintMap.dispose();
     shadeMap.dispose();
+    glowMap.dispose();
     cloudMap.dispose();
     sun.shadow.dispose();
     renderer.dispose();
     canvas.remove();
   }
-  return { setWeather: weather.set, beforeStep, render, effects, aim, canvas, dispose };
+  return {
+    deploy() {
+      preview = false;
+      follow = false;
+    },
+    setWeather: weather.set,
+    beforeStep,
+    render,
+    effects,
+    aim,
+    canvas,
+    dispose,
+  };
 }

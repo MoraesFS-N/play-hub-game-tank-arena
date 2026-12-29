@@ -1,0 +1,113 @@
+import * as T from 'three';
+import { elevation } from './relief';
+
+// Draw a crown from individual boughs, then reuse it across tiers of instanced firs.
+export function forest(world: T.Scene, wind: { value: number }) {
+  let seed = 41352;
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 384;
+  const g = canvas.getContext('2d')!;
+  g.translate(192, 192);
+  g.lineCap = 'round';
+  for (let i = 0; i < 17; i++) {
+    g.rotate(2.4);
+    const length = 124 + random() * 62;
+    g.lineWidth = 6;
+    g.strokeStyle = '#627064';
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(length, 0);
+    g.stroke();
+    for (let j = 0; j < 45; j++) {
+      const t = j / 45;
+      const width = (1 - t) * 46 + 3;
+      for (const sign of [-1, 1]) {
+        const x = length * t,
+          y = (0.5 + random() * 0.5) * width * sign;
+        g.strokeStyle = ['#9ea79c', '#d2d6c2', '#768572', '#f0eed4'][Math.floor(random() * 4)];
+        g.lineWidth = 3 + random() * 4;
+        g.beginPath();
+        g.moveTo(x, 0);
+        g.lineTo(x + Math.abs(y) * 0.7, y);
+        g.stroke();
+        g.lineWidth = 2;
+        for (let k = 0; k < 7; k++) {
+          const f = k / 7;
+          g.beginPath();
+          g.moveTo(x + Math.abs(y) * 0.7 * f, y * f);
+          g.lineTo(x + Math.abs(y) * 0.7 * f + random() * 13, y * f + sign * 9);
+          g.stroke();
+        }
+      }
+    }
+  }
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  const geo = new T.PlaneGeometry(2, 2, 6, 6).rotateX(-Math.PI / 2);
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, 0.76 - 0.84 * Math.hypot(p.getX(i), p.getZ(i)));
+  geo.computeVertexNormals();
+  const foliage = new T.MeshStandardMaterial({
+    map: texture,
+    side: T.DoubleSide,
+    alphaTest: 0.42,
+    roughness: 1,
+  });
+  const depth = new T.MeshDepthMaterial({ map: texture, alphaTest: 0.42, depthPacking: T.RGBADepthPacking });
+  for (const material of [foliage, depth]) {
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.windTime = wind;
+      shader.vertexShader =
+        'uniform float windTime;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+        #include <begin_vertex>
+        vec3 center=instanceMatrix[3].xyz;
+        transformed.x+=0.085*sin(windTime*1.7+center.x*0.4+center.z*0.3);
+        transformed.z+=0.055*cos(windTime+center.x*0.4);
+     `,
+        );
+    };
+  }
+  const count = 272,
+    layers = 7;
+  const trees = new T.InstancedMesh(geo, foliage, count * layers);
+  trees.customDepthMaterial = depth;
+  const trunks = new T.InstancedMesh(
+    new T.CylinderGeometry(0.12, 0.23, 1, 6),
+    new T.MeshStandardMaterial({ color: 0x554333 }),
+    count,
+  );
+  const marker = new T.Object3D(),
+    color = new T.Color();
+  for (let i = 0; i < count; i++) {
+    const u = random() * 102 - 51,
+      v = (42.2 + random() * 10) * (i % 2 ? 1 : -1);
+    const x = i % 4 < 2 ? u : v,
+      z = i % 4 < 2 ? v : u;
+    const h = 3.2 + random() * 5.4,
+      y = elevation(x, z);
+    marker.position.set(x, y + h * 0.32 - 0.25, z);
+    marker.scale.set(1, h * 0.64 + 0.5, 1);
+    marker.updateMatrix();
+    trunks.setMatrixAt(i, marker.matrix);
+    const tint = 0.8 + random() * 0.45;
+    for (let k = 0; k < layers; k++) {
+      const radius = h * (0.35 - k * 0.043);
+      marker.position.set(x, y + h * (0.28 + k * 0.112), z);
+      marker.rotation.y = random() * 6.28;
+      marker.scale.set(radius, h * 0.17, radius);
+      marker.updateMatrix();
+      trees.setMatrixAt(i * layers + k, marker.matrix);
+      trees.setColorAt(i * layers + k, color.set(0x769662).multiplyScalar(tint * (0.29 + k * 0.15)));
+    }
+  }
+  trees.castShadow = trees.receiveShadow = true;
+  world.add(trees, trunks);
+  return () => {
+    texture.dispose();
+    depth.dispose();
+  };
+}

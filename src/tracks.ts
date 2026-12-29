@@ -1,3 +1,4 @@
+import { elevation } from './relief';
 import * as T from 'three';
 import { trackOffset, treadWidth } from './hull';
 import type { Tank } from './sim';
@@ -25,6 +26,7 @@ export function tracks(world: T.Scene, count: number, only?: number) {
   const last = Array.from({ length: count }, () =>
     [-trackOffset, trackOffset].map((side) => ({ side, x: 0, z: 0, valid: false })),
   );
+  const rotation = new T.Euler(0, 0, 0, 'YXZ');
   const stamp = new T.Matrix4(),
     tone = new T.Color();
   const born = new Float32Array(capacity);
@@ -49,15 +51,29 @@ export function tracks(world: T.Scene, count: number, only?: number) {
         const dx = tx - prev.x,
           dz = tz - prev.z,
           len = Math.hypot(dx, dz);
-        if (len < 0.24) continue;
-        prev.x += (0.24 * dx) / len;
-        prev.z += (0.24 * dz) / len;
-        stamp.makeRotationY(Math.atan2(dx, dz)).setPosition(prev.x, 0.012, prev.z);
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.setMatrixAt(cursor, stamp);
-        born[cursor] = time;
-        mesh.count = Math.min(capacity, mesh.count + 1);
-        cursor = (cursor + 1) % capacity;
+        if (len > 4) {
+          prev.x = tx;
+          prev.z = tz;
+          continue;
+        }
+        for (let offset = 0.24; offset <= len; offset += 0.24) {
+          prev.x += (0.24 * dx) / len;
+          prev.z += (0.24 * dz) / len;
+          const s = dx / len,
+            c = dz / len;
+          const slope = (u: number, v: number) =>
+            (elevation(prev.x + 0.2 * u, prev.z + 0.2 * v) - elevation(prev.x - 0.2 * u, prev.z - 0.2 * v)) /
+            0.4;
+          rotation.set(-Math.atan(slope(s, c)), Math.atan2(dx, dz), Math.atan(slope(c, -s)));
+          stamp
+            .makeRotationFromEuler(rotation)
+            .setPosition(prev.x, elevation(prev.x, prev.z) + 0.021, prev.z);
+          mesh.instanceMatrix.needsUpdate = true;
+          mesh.setMatrixAt(cursor, stamp);
+          born[cursor] = time;
+          mesh.count = Math.min(capacity, mesh.count + 1);
+          cursor = (cursor + 1) % capacity;
+        }
       }
     });
   }

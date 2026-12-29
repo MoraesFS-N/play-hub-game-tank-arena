@@ -82,7 +82,7 @@ async function boot() {
     points = el('#points'),
     score = el('#score');
   const hud = el('#hud');
-  board.open = innerWidth >= 850;
+  board.open = innerWidth >= 1150;
 
   let active = false;
   let begun = false;
@@ -152,6 +152,8 @@ async function boot() {
     bar.value = me?.hp ? 1 - me.cooldown / reloadSeconds : 0;
     bar.classList.toggle('loading', bar.value < 0.99999);
     armor.textContent = me ? me.hp + '%' : '—';
+    hud.style.setProperty('--armor', (me?.hp ?? 0) + '%');
+    hud.classList.toggle('critical', !!me?.hp && me.hp <= 35);
     return { ownScore, rank };
   }
 
@@ -190,6 +192,7 @@ async function boot() {
     start.onclick = action ?? null;
   }
   function enter() {
+    if (!begun) view.deploy();
     if (!begun || !online) audio.play(true);
     weather.hidden = true;
     begun = true;
@@ -282,10 +285,10 @@ async function boot() {
     }, 50);
   } else {
     showAction(
-      'Todos contra todos  /  5 bots  /  5 minutos ou 10 abates\n' +
+      '5 adversários  •  5 minutos  •  10 abates\n' +
         (navigator.maxTouchPoints
           ? 'Arraste à esquerda para dirigir e à direita para mirar e atirar.'
-          : 'WASD para dirigir  ·  Mouse para mirar e atirar  ·  P para pausar'),
+          : 'WASD para dirigir · Mouse para atirar · P para pausar'),
       'Iniciar treino',
       () => {
         active = true;
@@ -315,6 +318,10 @@ async function boot() {
     audio.update();
     if (online) {
       view.render(dt, Math.max(0, Math.min(1, (now - received) * 0.03)));
+      return;
+    }
+    if (!begun && !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      view.render(dt);
       return;
     }
     if (!active || !local) return;
