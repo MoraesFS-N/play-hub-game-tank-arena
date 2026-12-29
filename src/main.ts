@@ -81,21 +81,22 @@ async function boot() {
   describe();
   let field = 0;
   let view = scene(state, playerId, online, 0, undefined, variant);
-  let drag: number | undefined;
-  view.canvas.addEventListener('pointerdown', (e) => {
-    if (!online && !begun && e.button === 0) {
+  for (const surface of [view.canvas, panel] as HTMLElement[]) {
+    let drag: number | undefined;
+    surface.addEventListener('pointerdown', (e) => {
+      if (online || begun || !e.isPrimary || e.button !== 0 || (e.target as Element).closest('button'))
+        return;
       drag = e.clientX;
-      view.canvas.setPointerCapture(e.pointerId);
-    }
-  });
-  view.canvas.addEventListener('pointermove', (e) => {
-    if (drag !== undefined && !begun) {
+      surface.setPointerCapture(e.pointerId);
+    });
+    surface.addEventListener('pointermove', (e) => {
+      if (drag === undefined || begun || !surface.hasPointerCapture(e.pointerId)) return;
       view.rotate((e.clientX - drag) * 0.012);
       drag = e.clientX;
       view.render(0);
-    }
-  });
-  view.canvas.addEventListener('lostpointercapture', () => (drag = undefined));
+    });
+    surface.addEventListener('lostpointercapture', () => (drag = undefined));
+  }
   const picker = el('#fields');
   const fieldTitle = el('small');
   const fieldLabel = el('#field-label');

@@ -821,3 +821,6 @@ body:has(#garage:not([hidden])) canvas {
   color: #ced7c6;
   margin: 12px 0;
 }
+main:has(#compare) {
+  touch-action: pan-y;
+}
