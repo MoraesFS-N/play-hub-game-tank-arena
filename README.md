@@ -32,7 +32,7 @@ O solo gera cor, relevo e rugosidade na inicialização a partir de sementes fix
 
 ### Clima, controles e desempenho
 
-Escolha céu limpo, chuva ou neblina antes de iniciar o treino. No multiplayer o identificador da partida determina o mesmo clima para todos, inclusive após reconexão. O clima afeta a apresentação. Os testes de colisão e de linha de visão continuam independentes dele.
+Escolha céu limpo, chuva ou neblina antes de iniciar o treino. No multiplayer o identificador da partida determina o mesmo clima para todos, inclusive após reconexão. Chuva e gelo também afetam a tração. Os testes de colisão e de linha de visão continuam independentes dele.
 
 O botão de alto-falante controla motores, disparos e explosões. O navegador precisa da primeira interação para liberar o áudio. Só os veículos e eventos disponíveis ao cliente produzem sons. O modo de movimento reduzido também desliga vento e gotas animadas.
 
@@ -42,7 +42,7 @@ No treino, os bots procuram caminhos curtos até pontos fora da linha de tiro du
 
 ### Terreno e materiais
 
-A malha tem amostras a cada 0,5 unidade. A mira, o apoio do casco, os rastros e os marcadores usam os mesmos triângulos do terreno. As ondulações são visuais e as bases das coberturas permanecem planas. O relevo não bloqueia projéteis nem altera a velocidade. A câmera de apresentação só aparece antes do treino.
+A malha tem amostras a cada 0,5 unidade. A mira, o apoio do casco, os rastros e os marcadores usam os mesmos triângulos do terreno. O relevo inicial afeta a velocidade nas subidas. As bases das coberturas permanecem planas e as ondulações não bloqueiam projéteis. A câmera de apresentação só aparece antes do treino.
 
 O solo e a pintura procedurais continuam disponíveis durante o carregamento dos mapas locais. Usamos [Grass Path 2](https://polyhaven.com/a/grass_path_2) para a cor e as normais do terreno e [Rusty Metal 02](https://polyhaven.com/a/rusty_metal_02) para as normais e a rugosidade da blindagem. Os quatro JPEGs de 1K em `public/textures` são [CC0 do Poly Haven](https://polyhaven.com/license). A fonte Barlow Condensed é distribuída com sua licença OFL em `public/barlow-license.txt`.
 
