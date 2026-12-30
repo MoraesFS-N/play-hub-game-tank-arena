@@ -52,6 +52,10 @@ export function scene(
 ) {
   const walls = fields[field];
   const canvas = renderer.domElement;
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const software =
+    !!info && /swiftshader|llvmpipe|softpipe/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
   document.body.prepend(canvas);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
@@ -63,7 +67,7 @@ export function scene(
   const sun = new T.DirectionalLight(0xffdfbc, 2.45);
   sun.position.set(-47, 40, -31);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.setScalar(software ? 512 : 2048);
   Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 130 });
   sun.shadow.radius = 2.8;
   sun.shadow.normalBias = 0.045;
@@ -695,7 +699,7 @@ export function scene(
   }
   function resize() {
     renderer.setPixelRatio(
-      Math.min(1.5, devicePixelRatio, Math.sqrt(2600000 / (innerWidth * innerHeight))) *
+      Math.min(1.5, devicePixelRatio, Math.sqrt((software ? 340000 : 2600000) / (innerWidth * innerHeight))) *
         [0.7, 0.85, 1][quality.level],
     );
     renderer.setSize(innerWidth, innerHeight);
@@ -1073,6 +1077,7 @@ export function scene(
       follow = false;
     },
     renderer,
+    software,
     rotate: (angle: number) => (rotation += angle),
     changeModel(n: number, livery = 0) {
       tanks[playerId].choose(n, livery);

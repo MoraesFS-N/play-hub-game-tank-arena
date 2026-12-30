@@ -489,7 +489,12 @@ async function boot() {
       view.render(dt, Math.max(0, Math.min(1, (now - received) * 0.03)));
       return;
     }
-    if (!begun && !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      !begun &&
+      !view.software &&
+      !document.hidden &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
       view.render(dt);
       return;
     }
