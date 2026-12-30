@@ -1,3 +1,4 @@
+import { stowage, foliage, packs } from './stowage';
 import { camouflage } from './livery';
 import { plating, crown } from './plating';
 import { attackerOf, particleMask, protectChassis, horizontalLimit } from './visibility';
@@ -318,8 +319,13 @@ export function scene(
       camo.bind(turret, paint);
     }
     const plates = Array.from({ length: mine ? 6 : 1 }, (_, index) => {
-      const part = assembly((p) => plating(p, mine ? index : id, paint));
+      const part = assembly((p) => {
+        const model = mine ? index : id;
+        plating(p, model, paint);
+        packs(p, model);
+      });
       weatherArmor(part, paintMap);
+      materials.armor.push(part.material);
       if (mine) camo.bind(part, paint);
       chassis.add(part);
       return part;
@@ -328,6 +334,7 @@ export function scene(
       const i = mine ? index : id;
       const accessory = assembly((p) => {
         crown(p, i, paint);
+        stowage(p, i);
         if (i === 0 || i === 4) {
           // Broad bustle and open storage rails on heavier turret profiles.
           const rear = i === 4 ? -1.36 : -1.19;
@@ -377,12 +384,16 @@ export function scene(
         }
       });
       weatherArmor(accessory, paintMap);
+      materials.armor.push(accessory.material);
       if (mine) camo.bind(accessory, paint);
       turret.add(accessory);
       return accessory;
     });
+    const branches = mine ? assembly(foliage) : undefined;
+    if (branches) turret.add(branches);
     const choose = (n: number, livery = 0) => {
       camo.select(livery);
+      if (branches) branches.visible = livery === 1;
       plates.forEach((part, i) => (part.visible = i === n));
       for (const part of [plates[n], kit[n], hull]) customize(part, n, false, livery !== 0);
       kit.forEach((part, i) => (part.visible = i === n));

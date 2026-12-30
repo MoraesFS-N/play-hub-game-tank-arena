@@ -87,3 +87,7 @@ Na partida, fumaça e clarões perdem opacidade sobre o próprio tanque vivo. A 
 Na garagem, escolha Original, Mata, Deserto, Ártica, Urbana ou Basalto. O navegador guarda a pintura em `tank-camo`, separada do modelo em `tank-paint`. Durante a contagem online a seleção também fica disponível. É uma preferência visual local, sem transmissão aos demais jogadores. Os seis conjuntos de placas e acessórios preservam a geometria de colisão.
 
 O casco local usa prioridade de profundidade durante o jogo para permanecer visível sob copas e telhados. A câmera acompanha mais de perto os limites laterais em telas estreitas. A visibilidade dos oponentes continua seguindo a projeção do servidor e a linha de visão no treino. Para conferir, percorra a borda sul da Serraria com o tanque vivo, ative a fumaça e verifique o retorno após uma eliminação.
+
+### Acabamento dos blindados
+
+O desgaste usa uma textura procedural compartilhada e fixa no veículo. O shader do jogador destaca arestas expostas sem marcar as diagonais internas das placas. As camuflagens Mata, Deserto e Ártica têm contornos irregulares. Urbana e Basalto mantêm o padrão digital. As bolsas acompanham o casco, enquanto a lona e os ramos da pintura Mata giram com a torre. Os acessórios são visuais e não participam das colisões.

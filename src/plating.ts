@@ -1,6 +1,13 @@
 import * as T from 'three';
 
-type Part = (geo: T.BufferGeometry, color: number, x: number, y: number, z: number, rx?: number) => void;
+export type Part = (
+  geo: T.BufferGeometry,
+  color: number,
+  x: number,
+  y: number,
+  z: number,
+  rx?: number,
+) => void;
 
 // Faceted plates taper towards the upper edge, leaving the tracks exposed.
 function wedge(w: number, h: number, d: number, taper: number, sweep: number) {

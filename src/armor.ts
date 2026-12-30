@@ -58,26 +58,50 @@ export function belts() {
 // Project grime and scratches in model space so the paint moves with the vehicle.
 export function wornPaint() {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 256;
+  const size = 512;
+  canvas.width = canvas.height = size;
   const brush = canvas.getContext('2d')!;
-  brush.fillStyle = '#ffffff';
-  brush.fillRect(0, 0, 256, 256);
   let seed = 84;
   const sample = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  for (let i = 0; i < 58; i++) {
-    brush.fillStyle = i % 2 ? '#372f2344' : '#10191877';
-    const x = sample() * 256,
-      y = sample() * 256;
-    for (let k = 0; k < 5; k++)
-      brush.fillRect(x + Math.floor(sample() * 4) * 6, y + Math.floor(sample() * 4) * 6, 12, 6);
+  const pixels = brush.createImageData(size, size);
+  const tint = new Float32Array(size * size);
+  // Periodic layers from broad sun fading down to fine sand and pitting.
+  for (let cells = 8; cells <= 256; cells *= 2) {
+    const grid = Float32Array.from({ length: cells * cells }, sample);
+    const step = size / cells;
+    const weight = 18 * (8 / cells) ** 0.18;
+    for (let y = 0; y < size; y++) {
+      const row = Math.floor(y / step) * cells,
+        next = (row + cells) % grid.length;
+      const v = (y % step) / step;
+      for (let x = 0; x < size; x++) {
+        const col = Math.floor(x / step),
+          right = (col + 1) % cells,
+          u = (x % step) / step;
+        const top = grid[row + col] * (1 - u) + grid[row + right] * u;
+        const bottom = grid[next + col] * (1 - u) + grid[next + right] * u;
+        tint[y * size + x] += weight * (top * (1 - v) + bottom * v - 0.5);
+      }
+    }
   }
-  for (let i = 0; i < 660; i++) {
-    const x = sample() * 256,
-      y = sample() * 256;
-    brush.fillStyle = i % 5 ? '#46392425' : '#321a1066';
+  for (let i = 0; i < tint.length; i++) {
+    const value = 238 + tint[i] + (sample() - 0.5) * 28;
+    const offset = i * 4;
+    pixels.data[offset] = value;
+    pixels.data[offset + 1] = value - 2;
+    pixels.data[offset + 2] = value - 5;
+    pixels.data[offset + 3] = 255;
+  }
+  brush.putImageData(pixels, 0, 0);
+  for (let i = 0; i < 1400; i++) {
+    const x = sample() * size,
+      y = sample() * size;
+    brush.strokeStyle = i % 4 ? '#28190946' : '#fff7d690';
+    brush.lineWidth = 0.4 + sample() * 1.3;
     brush.beginPath();
-    brush.ellipse(x, y, 0.4 + sample() * 2, 1 + sample() * 9, sample() * 0.65, 0, Math.PI * 2);
-    brush.fill();
+    brush.moveTo(x, y);
+    brush.lineTo(x + sample() * 4 - 2, y + sample() ** 4 * 24 + 1);
+    brush.stroke();
   }
   const map = new T.CanvasTexture(canvas);
   map.wrapS = map.wrapT = T.RepeatWrapping;
