@@ -21,7 +21,7 @@ import { sky } from './weather';
 import { ground } from './ground';
 import { Suspension } from './suspension';
 import { tracks } from './tracks';
-import { fitHull, trackOffset, trackLength } from './hull';
+import { fitHull, trackOffset } from './hull';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { names, type SimEvent, type Tank } from './sim';
@@ -226,7 +226,17 @@ export function scene(
       p(box(1.45, 0.09, 0.62), 0x454438, 0, 1.23, -1.21);
       for (let i = -2; i <= 2; i++) p(box(0.13, 0.04, 0.28), 0x3a3f30, i * 0.28, 1.33, 1.08, 0.28);
       for (const s of [-1, 1]) {
-        p(box(0.55, 0.8, trackLength), 0x282826, s * trackOffset, 0.47, 0);
+        p(box(0.42, 0.52, 2.42), 0x272823, s * trackOffset, 0.49, 0);
+        for (const end of [-1, 1]) {
+          p(
+            new T.CylinderGeometry(0.34, 0.34, 0.43, 20).rotateZ(Math.PI / 2),
+            0x363731,
+            s * trackOffset,
+            0.47,
+            end * 1.215,
+          );
+          p(box(0.61, 0.065, 0.36), paint, s * trackOffset, 0.984, end * 1.42, 0.16 * end);
+        }
         for (let j = -2; j <= 2; j++) {
           p(box(0.26, 0.14, 0.46), j % 2 ? paint : 0x50543b, s * 0.93, 1.11, j * 0.49);
         }
@@ -242,8 +252,6 @@ export function scene(
         p(new T.CylinderGeometry(0.088, 0.088, 0.025, 10), 0xffdd91, s * 0.72, 1.16, 1.63, Math.PI / 2);
         p(new T.TorusGeometry(0.085, 0.016, 5, 12), 0x827f6c, s * 0.72, 1.16, 1.65);
         p(new T.TorusGeometry(0.083, 0.025, 6, 10), 0x878371, s * 0.56, 0.76, 1.65);
-        for (let j = 0; j < 4; j++)
-          p(box(0.54, 0.055, 0.035), 0x524f47, s * trackOffset, 0.17 + j * 0.19, 1.68);
       }
       for (let j = 0; j < 5; j++) p(box(1.2, 0.15, 0.08), 0x242726, 0, 1.22, -1.45 + j * 0.12);
     });
@@ -1060,6 +1068,7 @@ export function scene(
     materials.dispose();
     distortion.dispose();
     net.dispose();
+    trails.dispose();
     camo.dispose();
     paintMap.dispose();
     shadeMap.dispose();

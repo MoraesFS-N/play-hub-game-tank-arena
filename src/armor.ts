@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { elevation } from './relief';
 import * as T from 'three';
 import { trackLength, trackOffset, treadWidth } from './hull';
@@ -7,12 +8,37 @@ export function drive(tank: Tank, side: number, turn: number, dt: number) {
   return (tank.vx * Math.sin(tank.yaw) + tank.vz * Math.cos(tank.yaw)) * dt - side * trackOffset * turn;
 }
 
+// Outward normal is +Y, including on the curved returns. Batch one shoe per instance.
+function shoe() {
+  const parts: T.BufferGeometry[] = [];
+  function add(g: T.BufferGeometry, tint: number) {
+    const c = new T.Color(tint);
+    const rgb = new Float32Array(g.attributes.position.count * 3);
+    for (let i = 0; i < rgb.length; i += 3) c.toArray(rgb, i);
+    g.setAttribute('color', new T.BufferAttribute(rgb, 3));
+    parts.push(g);
+  }
+  add(new T.BoxGeometry(treadWidth - 0.04, 0.064, 0.156), 0x605e56);
+  for (const side of [-1, 1]) {
+    add(
+      new T.BoxGeometry(0.196, 0.029, 0.108).rotateY(side * 0.15).translate(side * 0.112, 0.046, 0),
+      0x363733,
+    );
+    add(new T.BoxGeometry(0.052, 0.03, 0.132).translate(side * 0.257, 0.039, 0), 0x928b79);
+  }
+  add(
+    new T.CylinderGeometry(0.031, 0.031, treadWidth, 6).rotateZ(Math.PI / 2).translate(0, 0, 0.079),
+    0x847e70,
+  );
+  return mergeGeometries(parts);
+}
+
 // One instanced belt per vehicle. Follow the top run and curved returns around the idlers.
 export function belts() {
   const count = 44;
   const belt = new T.InstancedMesh(
-    new T.BoxGeometry(treadWidth, 0.075, 0.164),
-    new T.MeshStandardMaterial({ roughness: 0.68, metalness: 0.42 }),
+    shoe(),
+    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.27 }),
     count * 2,
   );
   belt.frustumCulled = false;
@@ -25,8 +51,6 @@ export function belts() {
     loop = 2 * (arc + length);
   const offsets = [0, 0];
   let yaw: number | undefined;
-  for (let i = 0; i < count * 2; i++)
-    belt.setColorAt(i, color.set(i % 5 === 0 ? 0x746c57 : i % 2 ? 0x514d45 : 0x403e38));
   function update(tank: Tank, dt: number, base = 0, pitch = 0, roll = 0, soil = 0, snow = false) {
     const delta = tank.yaw - (yaw ?? tank.yaw);
     const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
@@ -35,7 +59,7 @@ export function belts() {
     if (!initial && Math.abs(turn) < 0.00001 && !tank.vx && !tank.vz) return;
     const s = Math.sin(tank.yaw),
       c = Math.cos(tank.yaw);
-    const coating = snow ? 0xe3ecf5 : 0x715133;
+    const coating = snow ? 0xffffff : 0xc09060;
     for (let k = 0; k < 2; k++) {
       const side = k * 2 - 1;
       offsets[k] = (offsets[k] + drive(tank, side, turn, dt) + loop) % loop;
@@ -61,7 +85,7 @@ export function belts() {
         belt.setColorAt(
           i,
           color
-            .set(i % 5 === 0 ? 0x746c57 : i % 2 ? 0x514d45 : 0x403e38)
+            .setScalar(0.84 + 0.15 * Math.sin(i * 17) ** 2)
             .lerp(dirt.set(coating), soil * (0.26 + 0.54 * Math.sin(i * 13) ** 2)),
         );
         belt.setMatrixAt(k * count + j, stamp);

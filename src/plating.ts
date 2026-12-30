@@ -48,18 +48,11 @@ export function plating(p: Part, n: number, paint: number) {
       p(wedge(0.68, 0.3, 0.47, 0.78, 0.18).rotateY(-s * 0.22), paint, s * 0.32, 1.13, 1.45);
   }
   for (const s of [-1, 1]) {
-    // Headlamp guards, track hinges and rear ventilation louvers.
+    // Headlamp guards and rear ventilation louvers.
     for (const x of [-0.11, 0.11]) p(box(0.019, 0.23, 0.025), steel, s * 0.72 + x, 1.19, 1.668);
     p(box(0.26, 0.02, 0.1), steel, s * 0.72, 1.3, 1.63);
     for (let j = 0; j < 5; j++) {
       p(box(0.43, 0.028, 0.045), steel, s * 0.44, 0.79 + j * 0.065, -1.619, -0.24);
-      p(
-        new T.CylinderGeometry(0.023, 0.023, 0.29, 6).rotateZ(Math.PI / 2),
-        edge,
-        s * 1.04,
-        0.16 + j * 0.145,
-        1.708,
-      );
     }
     if (n === 1 || n === 3 || n === 5) {
       for (let j = 0; j < 3; j++) p(box(0.37, 0.075, 0.24), paint, s * 1.06, 1.15, -1.2 + j * 0.32, 0.16);

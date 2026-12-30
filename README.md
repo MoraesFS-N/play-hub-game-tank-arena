@@ -98,3 +98,5 @@ No treino, a visibilidade é decidida antes da interpolação. Um adversário oc
 
 Elos, rede, antena, carga, fumaça de aceleração e amassados são visuais. Os faróis locais acompanham a iluminação. Vegetação, bandeiras, poças e ruínas compõem os cenários. Os reflexos aproximam a luz do céu. O efeito de refração prioriza um pulso por vez e respeita movimento reduzido. Até 160 fragmentos ficam em cena com substituição dos mais antigos.
 Em renderização por software, a garagem redesenha sob interação e o jogo reduz a resolução e as sombras.
+
+As esteiras usam sapatas instanciadas com pino, borracha e bordas metálicas. A máscara de impressão no solo é gerada localmente e descartada ao trocar de mapa.

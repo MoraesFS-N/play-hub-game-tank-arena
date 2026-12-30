@@ -7,7 +7,23 @@ import type { Tank } from './sim';
 export function tracks(world: T.Scene, count: number, rut: (x: number, z: number) => void, only?: number) {
   const capacity = 3072,
     lifetime = 8;
+  // Feather the edges and leave an unpressed groove between the rubber pads.
+  const pixels = new Uint8Array(64 * 24 * 4);
+  for (let row = 0; row < 24; row++)
+    for (let col = 0; col < 64; col++) {
+      const x = Math.abs((col - 31.5) / 32),
+        z = Math.abs((row - 11.5) / 12 - 0.36 * x);
+      const pad = Math.min((x - 0.045) * 16, (0.78 - x) * 12, (0.76 - z) * 5);
+      const edge = Math.min((1 - x) * 9, (0.87 - z) * 4) * 0.46;
+      const i = (row * 64 + col) * 4;
+      pixels[i + 1] = 255 * T.MathUtils.clamp(Math.max(pad, edge), 0, 1);
+      pixels[i + 3] = 255;
+    }
+  const print = new T.DataTexture(pixels, 64, 24);
+  print.magFilter = print.minFilter = T.LinearFilter;
+  print.needsUpdate = true;
   const rubber = new T.MeshBasicMaterial({
+    alphaMap: print,
     blending: T.MultiplyBlending,
     premultipliedAlpha: true,
     transparent: true,
@@ -81,10 +97,10 @@ export function tracks(world: T.Scene, count: number, rut: (x: number, z: number
   function fade(dt: number) {
     time += dt;
     for (let i = 0; i < mesh.count; i++) {
-      const strength = 0.58 * Math.max(0, 1 - (time - born[i]) / lifetime);
+      const strength = 0.42 * Math.max(0, 1 - (time - born[i]) / lifetime);
       mesh.setColorAt(i, tone.setRGB(1 - strength, 1 - strength * 1.16, 1 - strength * 1.24));
     }
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
-  return { step, fade };
+  return { step, fade, dispose: () => print.dispose() };
 }
