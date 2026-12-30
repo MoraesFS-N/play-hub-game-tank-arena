@@ -83,7 +83,12 @@ function wallDistance(walls: (typeof fields)[number], x: number, z: number, dx: 
   return closest;
 }
 
-function canSee(walls: (typeof fields)[number], x: number, z: number, target: Tank): boolean {
+function canSee(
+  walls: (typeof fields)[number],
+  x: number,
+  z: number,
+  target: Pick<Tank, 'x' | 'z'>,
+): boolean {
   const dx = target.x - x;
   const dz = target.z - z;
   const length = Math.hypot(dx, dz);
@@ -98,10 +103,19 @@ export class Sim {
   private smokeLife = 0;
   private locked = false;
   visible(t: Tank) {
+    const player = this.tanks[0];
+    if (t.id === 0) return true;
+    if (blocked(player, t, this.combat.clouds)) return false;
+    if (canSee(this.walls, player.x, player.z, t)) return true;
+    // Sample inside the shot collider on either side of the center ray.
+    const x = t.x - player.x,
+      z = t.z - player.z;
+    const distance = Math.hypot(x, z);
+    if (distance > 24) return false;
+    const scale = (radius * 0.9) / distance;
     return (
-      t.id === 0 ||
-      (!blocked(this.tanks[0], t, this.combat.clouds) &&
-        canSee(this.walls, this.tanks[0].x, this.tanks[0].z, t))
+      canSee(this.walls, player.x, player.z, { x: t.x + z * scale, z: t.z - x * scale }) ||
+      canSee(this.walls, player.x, player.z, { x: t.x - z * scale, z: t.z + x * scale })
     );
   }
 

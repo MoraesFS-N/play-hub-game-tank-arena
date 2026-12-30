@@ -52,6 +52,7 @@ export function forest(world: T.Scene, wind: { value: number }, snow = false) {
     map: texture,
     side: T.DoubleSide,
     alphaTest: 0.42,
+    alphaToCoverage: true,
     roughness: 1,
   });
   const depth = new T.MeshDepthMaterial({ map: texture, alphaTest: 0.42, depthPacking: T.RGBADepthPacking });

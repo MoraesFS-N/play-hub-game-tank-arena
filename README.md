@@ -106,3 +106,9 @@ As esteiras usam sapatas instanciadas com pino, borracha e bordas metálicas. A 
 Cada lado da transmissão acumula o deslocamento da esteira e gira a roda dentada de acordo com o passo dos elos. As dez rodas usam molas amortecidas independentes. O cano recua no eixo local da torre. A placa traseira identifica o veículo por posição na partida, com letras de esquadrão decorativas. A partida continua individual.
 
 Os sulcos e as marcas na estrada alteram as texturas de cor e relevo. A grama alta aparece fora das vias. Árvores pequenas caem conforme a velocidade do tanque ou o ângulo do disparo visível. A queda é local e não bloqueia projéteis. Serraria e Inverno Vermelho simulam feixes de luz com planos translúcidos alinhados ao sol na borda da mata.
+
+### Bordas da tela e visibilidade
+
+O marcador acompanha o centro da carcaça e fica dentro da janela enquanto o veículo cruza a borda. A prioridade de profundidade só se aplica a tanques projetados como visíveis. O treino e a API consideram as laterais do círculo de colisão até 24 unidades, mantendo o bloqueio pela fumaça e pela cobertura completa. A distância maior preserva a linha de visão central.
+
+Para validar, passe um adversário pelas quatro bordas em paisagem e retrato. Na Serraria, posicione o observador em (4.8, -9) e o alvo em (2.5, 9). Verifique a lateral exposta, a ocultação com fumaça em (4, 0) e o retorno após a dissipação. Em (-2, 9) o alvo fica oculto.

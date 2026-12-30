@@ -32,6 +32,8 @@ export function theater(world: T.Scene, field: number) {
       color: 0xa9deff,
       transparent: true,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetUnits: -3,
       opacity: 0.38,
       side: T.DoubleSide,
     }),

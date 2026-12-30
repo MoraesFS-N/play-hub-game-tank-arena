@@ -20,7 +20,9 @@ export function tracks(world: T.Scene, count: number, rut: (x: number, z: number
       pixels[i + 3] = 255;
     }
   const print = new T.DataTexture(pixels, 64, 24);
-  print.magFilter = print.minFilter = T.LinearFilter;
+  print.magFilter = T.LinearFilter;
+  print.generateMipmaps = true;
+  print.minFilter = T.LinearMipmapLinearFilter;
   print.needsUpdate = true;
   const rubber = new T.MeshBasicMaterial({
     alphaMap: print,
@@ -28,6 +30,8 @@ export function tracks(world: T.Scene, count: number, rut: (x: number, z: number
     premultipliedAlpha: true,
     transparent: true,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetUnits: -3,
     fog: false,
   });
   const mesh = new T.InstancedMesh(

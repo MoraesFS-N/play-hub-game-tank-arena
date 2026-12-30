@@ -41,9 +41,8 @@ export function particleMask(world: T.Scene) {
   };
 }
 
-// Only the local chassis gets a depth bias. A constant shift keeps its parts
-// depth-tested against each other without moving geometry or changing aim.
-export function protectChassis(chassis: T.Group) {
+// Apply only to projected vehicles. Keep the depth shift consistent across depth formats.
+export function protectChassis(chassis: T.Group, depthBits = 24) {
   const materials = new Set<T.Material>();
   chassis.traverse((object) => {
     if (!(object instanceof T.Mesh)) return;
@@ -54,7 +53,7 @@ export function protectChassis(chassis: T.Group) {
   return (active: boolean) => {
     for (const mat of materials) {
       mat.polygonOffset = active;
-      mat.polygonOffsetUnits = active ? -32768 : 0;
+      mat.polygonOffsetUnits = active ? -Math.pow(2, Math.min(depthBits, 24) - 9) : 0;
     }
   };
 }
@@ -73,4 +72,15 @@ export function projected<T extends { id: number }>(
   visible: (tank: T) => boolean,
 ) {
   return tanks.map((t) => (t && (t.id === player || visible(t)) ? t : undefined));
+}
+
+// Anchor to the hull, not the point above the turret, which crosses the top edge first.
+export function edgeLabel(center: T.Vector3, anchor: T.Vector3, width: number, height: number) {
+  const padX = Math.min(0.45, 34 / width),
+    padY = Math.min(0.45, 30 / height);
+  return {
+    hidden: Math.abs(center.x) > 1.05 || Math.abs(center.y) > 1.05 || Math.abs(center.z) > 1,
+    left: 100 * T.MathUtils.clamp(0.5 + anchor.x / 2, padX, 1 - padX),
+    top: 100 * T.MathUtils.clamp(0.5 - anchor.y / 2, padY, 0.99),
+  };
 }

@@ -5,7 +5,14 @@ import { theater, puddle } from './theater';
 import { foliage } from './stowage';
 import { camouflage } from './livery';
 import { plating, crown } from './plating';
-import { projected, attackerOf, particleMask, protectChassis, horizontalLimit } from './visibility';
+import {
+  edgeLabel,
+  projected,
+  attackerOf,
+  particleMask,
+  protectChassis,
+  horizontalLimit,
+} from './visibility';
 import { battlefield } from './battlefield';
 import type { Combat } from './combat';
 import { breakables } from './breakables';
@@ -61,7 +68,7 @@ export function scene(
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   const world = new T.Scene(),
-    camera = new T.PerspectiveCamera(46, 1, 0.1, 140);
+    camera = new T.PerspectiveCamera(46, 1, 1, 140);
   world.background = new T.Color(0xb5bca0);
   const haze = new T.Fog(0x9eafbd, 47, 91);
   world.fog = haze;
@@ -70,7 +77,8 @@ export function scene(
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(software ? 512 : 2048);
   Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, far: 130 });
-  sun.shadow.radius = 2.8;
+  sun.shadow.radius = 1.5;
+  sun.shadow.bias = -0.00012;
   sun.shadow.normalBias = 0.045;
   world.add(sun, new T.HemisphereLight(0xc1dafa, 0x79644f, 1.8));
   const bounce = new T.DirectionalLight(0xffefd4, 0.98);
@@ -94,6 +102,8 @@ export function scene(
   const weather = sky(world, sun, floor.material, haze, field);
   const landscape = theater(world, field);
   const quality = new Quality();
+  // Filter the procedural surfaces too, including oblique armor and textile cutouts.
+  const anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   // Bake fixed parts together so each assembly needs just one draw call.
   function assembly(
     draw: (
@@ -217,6 +227,8 @@ export function scene(
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const paintMap = wornPaint();
   const net = netTexture();
+  for (const map of [paintMap, net, floor.material.map, floor.material.bumpMap])
+    if (map) map.anisotropy = anisotropy;
   const camo = camouflage();
   const soilTint = new T.Color([0x75522e, 0x827465, 0xc89454, 0xceebff][field]);
   const tanks = names.map((name, id) => {
@@ -315,12 +327,19 @@ export function scene(
         depthWrite: false,
       }),
     );
+    contact.renderOrder = -3;
+    contact.material.polygonOffset = true;
+    contact.material.polygonOffsetUnits = -2;
     contact.rotation.order = 'YXZ';
 
-    contact.position.y = 0.018;
+    contact.position.y = 0.025;
     const ring = new T.Mesh(
       new T.RingGeometry(1.86, 1.935, 64).rotateX(-Math.PI / 2),
-      new T.MeshBasicMaterial({ color: mine ? 0x68edff : 0xff673f }),
+      new T.MeshBasicMaterial({
+        polygonOffset: true,
+        polygonOffsetUnits: -4,
+        color: mine ? 0x68edff : 0xff673f,
+      }),
     );
 
     ring.position.y = 0.04;
@@ -466,7 +485,9 @@ export function scene(
       recoil: 1,
     };
   });
-  let protect = protectChassis(tanks[playerId].chassis);
+  const depthBits = gl.getParameter(gl.DEPTH_BITS) || 24;
+  const protect = tanks.map((model) => protectChassis(model.chassis, depthBits));
+  const center = new T.Vector3();
   const lamps = [-1, 1].map((side) => {
     const lamp = new T.SpotLight(0xffdc97, 0, 12, 0.41, 0.74, 1.5);
     lamp.position.set(0.72 * side, 1.17, 1.73);
@@ -940,11 +961,12 @@ export function scene(
       }
       ring.material.color.set(t.shield > 0 ? 0xfff5ac : i === playerId ? 0x68edff : 0xff673f);
       const v = point.set(t.x, base + 3, t.z - 1).project(camera);
-      label.hidden = Math.abs(v.x) > 1 || Math.abs(v.y) > 1;
+      const pos = edgeLabel(center.set(t.x, base + 1, t.z).project(camera), v, innerWidth, innerHeight);
+      label.hidden = pos.hidden;
       const name = t.name ?? names[i];
       if (label.textContent !== name) label.textContent = name;
-      label.style.left = (v.x + 1) * 50 + '%';
-      label.style.top = (1 - v.y) * 50 + '%';
+      label.style.left = pos.left + '%';
+      label.style.top = pos.top + '%';
       label.style.setProperty('--hp', t.hp + '%');
     });
     tracers.count = 0;
@@ -1056,7 +1078,7 @@ export function scene(
       }
       f.sprite.position.y += dt * (f.smoke ? 2.5 : 0.62);
     }
-    protect(!preview && !!own?.hp);
+    protect.forEach((apply, i) => apply(!preview && !!poses[i]?.hp));
     mask(camera, canvas, !preview && own?.hp ? tanks[playerId].group.position : undefined);
     distortion.update(
       dt,
@@ -1109,7 +1131,7 @@ export function scene(
     rotate: (angle: number) => (rotation += angle),
     changeModel(n: number, livery = 0) {
       tanks[playerId].choose(n, livery);
-      protect = protectChassis(tanks[playerId].chassis);
+      protect[playerId] = protectChassis(tanks[playerId].chassis, depthBits);
     },
     setWeather: weather.set,
     beforeStep,

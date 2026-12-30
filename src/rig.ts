@@ -74,7 +74,13 @@ export function rig(
   net.computeVertexNormals();
   const cloth = new T.Mesh(
     net,
-    new T.MeshStandardMaterial({ map: texture, side: T.DoubleSide, alphaTest: 0.38, roughness: 1 }),
+    new T.MeshStandardMaterial({
+      map: texture,
+      side: T.DoubleSide,
+      alphaTest: 0.38,
+      alphaToCoverage: true,
+      roughness: 1,
+    }),
   );
   cloth.position.z = -0.58;
   turret.add(cloth);

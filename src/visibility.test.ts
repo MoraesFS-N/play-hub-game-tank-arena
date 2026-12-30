@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import * as T from 'three';
-import { projected, horizontalLimit, protectChassis } from './visibility';
+import { edgeLabel, projected, horizontalLimit, protectChassis } from './visibility';
 
 it('keeps even inactive player accessories above cover without revealing enemies', () => {
   const chassis = new T.Group();
@@ -58,4 +58,39 @@ it('resets dented armor and caps exhaust load', () => {
   expect(g.attributes.position.array).toEqual(original);
   expect(engineLoad(10, 1, 0.01)).toBe(1);
   expect(engineLoad(1, 10, 0.01)).toBe(0);
+});
+
+it('shows an exposed flank at the sawmill corner but respects cover and smoke', () => {
+  const sim = new Sim();
+  const player = sim.tanks[0],
+    target = sim.tanks[1];
+  Object.assign(player, { x: 4.8, z: -9 });
+  Object.assign(target, { x: 2.5, z: 9 });
+  // The center ray hits the stockpile, but a round down x=3.6 clears the wall.
+  expect(sim.visible(target)).toBe(true);
+  sim.combat.clouds = [{ x: 4, z: 0 }];
+  expect(sim.visible(target)).toBe(false);
+  sim.combat.clouds = [];
+  target.x = -2;
+  expect(sim.visible(target)).toBe(false);
+});
+
+it.each([
+  [375, 820],
+  [1280, 720],
+])('retains enemy markers at all viewport edges at %ix%i', (width, height) => {
+  for (const [x, y] of [
+    [-1, 0],
+    [1, 0],
+    [0, 1],
+    [0, -1],
+  ]) {
+    const center = new T.Vector3(x, y, 0.95);
+    const label = edgeLabel(center, new T.Vector3(x * 1.08, y * 1.15, 0.95), width, height);
+    expect(label.hidden).toBe(false);
+    expect((label.left * width) / 100).toBeGreaterThanOrEqual(30);
+    expect((label.left * width) / 100).toBeLessThanOrEqual(width - 30);
+    expect((label.top * height) / 100).toBeGreaterThanOrEqual(28);
+    expect(edgeLabel(center.multiplyScalar(1.2), center, width, height).hidden).toBe(true);
+  }
 });

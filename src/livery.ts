@@ -21,6 +21,7 @@ export function camouflage() {
   const ctx = canvas.getContext('2d')!;
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
   map.wrapS = map.wrapT = T.RepeatWrapping;
   let current = -1;
   function select(index: number) {
@@ -117,7 +118,10 @@ export function camouflage() {
           diffuseColor.rgb*=mix(vec3(1.),texture2D(pattern,vMapUv).rgb,paintMask);
           float gap=min(edgeGap.x,min(edgeGap.y,edgeGap.z));
           float wearNoise=texture2D(map,vMapUv*1.8).g;
-          float wear=(1.-smoothstep(0.002,0.016,gap))*smoothstep(0.68,0.99,wearNoise);
+          // Fade subpixel scratches instead of sampling a different edge on every frame.
+          float footprint=max(0.007,0.5*fwidth(gap));
+          float wear=(1.-smoothstep(0.009-footprint,0.009+footprint,gap))
+                     *min(1.,0.012/footprint)*smoothstep(0.68,0.99,wearNoise);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.53,0.46,0.35),wear*0.68*paintMask);`,
         );
     };
