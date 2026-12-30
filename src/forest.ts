@@ -127,3 +127,47 @@ export function forest(world: T.Scene, wind: { value: number }, snow = false) {
     depth.dispose();
   };
 }
+
+// Soft shafts through gaps along the forest edge. One translucent batch, no depth writes.
+export function shafts(world: T.Scene, sun: T.DirectionalLight, wind: { value: number }) {
+  const intensity = { value: 0 };
+  const material = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    side: T.DoubleSide,
+    forceSinglePass: true,
+    uniforms: { phase: wind, strength: intensity, lightDirection: { value: sun.position } },
+    vertexShader: `
+ uniform vec3 lightDirection;
+ varying float weight;
+ void main(){
+   vec3 origin=instanceMatrix[3].xyz;
+   vec3 axis=normalize(lightDirection);
+   vec3 across=normalize(cross(axis,normalize(cameraPosition-origin))+vec3(0.00001));
+   vec3 p=origin+axis*uv.y*12.+across*position.x*(1.6-uv.y)*instanceMatrix[0].x;
+   weight=sin(uv.y*3.14159)*pow(max(0.,1.-4.*position.x*position.x),2.);
+   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+ }`,
+    fragmentShader: `
+ uniform float phase,strength;
+ varying float weight;
+ void main(){
+   gl_FragColor=vec4(1.,0.89,0.66,strength*weight*(0.85+0.15*sin(phase*0.6)));
+ }`,
+  });
+  const rays = new T.InstancedMesh(new T.PlaneGeometry(1, 1, 8, 8), material, 32);
+  const matrix = new T.Matrix4();
+  for (let i = 0; i < 32; i++) {
+    const u = -35 + 10 * Math.floor(i / 4) + Math.sin(i) * 4;
+    const x = i % 2 ? u : -37 + (i % 4),
+      z = i % 2 ? -37 + (i % 4) : u;
+    rays.setMatrixAt(i, matrix.makeScale(1.7 + Math.sin(i * 12.3), 1, 1).setPosition(x, elevation(x, z), z));
+  }
+  rays.frustumCulled = false;
+  world.add(rays);
+  return () => {
+    intensity.value = Math.max(0, sun.intensity - 1.4) * 0.095;
+    rays.visible = intensity.value > 0;
+  };
+}

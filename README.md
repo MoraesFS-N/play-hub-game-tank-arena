@@ -100,3 +100,9 @@ Elos, rede, antena, carga, fumaça de aceleração e amassados são visuais. Os 
 Em renderização por software, a garagem redesenha sob interação e o jogo reduz a resolução e as sombras.
 
 As esteiras usam sapatas instanciadas com pino, borracha e bordas metálicas. A máscara de impressão no solo é gerada localmente e descartada ao trocar de mapa.
+
+### Acabamento dos veículos e do terreno
+
+Cada lado da transmissão acumula o deslocamento da esteira e gira a roda dentada de acordo com o passo dos elos. As dez rodas usam molas amortecidas independentes. O cano recua no eixo local da torre. A placa traseira identifica o veículo por posição na partida, com letras de esquadrão decorativas. A partida continua individual.
+
+Os sulcos e as marcas na estrada alteram as texturas de cor e relevo. A grama alta aparece fora das vias. Árvores pequenas caem conforme a velocidade do tanque ou o ângulo do disparo visível. A queda é local e não bloqueia projéteis. Serraria e Inverno Vermelho simulam feixes de luz com planos translúcidos alinhados ao sol na borda da mata.

@@ -43,6 +43,8 @@ export function suspension() {
   );
   const marker = new T.Object3D();
   const offset = new Float32Array(10);
+  const velocity = new Float32Array(10);
+  let fresh = true;
   for (let i = 0; i < wheels.count; i++) wheels.setColorAt(i, new T.Color(layers[i % layers.length].color));
   wheels.frustumCulled = false;
   function update(t: Tank, y: number, pitch: number, roll: number, dt: number) {
@@ -53,7 +55,14 @@ export function suspension() {
         z = ((i % 5) - 2) * 0.59,
         x = side * 1.03;
       const delta = elevation(t.x + x * c + z * s, t.z - x * s + z * c) - y + pitch * z - roll * x;
-      offset[i] += (T.MathUtils.clamp(delta, -0.135, 0.135) - offset[i]) * (1 - Math.exp(-18 * dt));
+      // Exact damped spring step keeps each wheel stable during slow frames.
+      const target = T.MathUtils.clamp(delta, -0.12, 0.12);
+      const error = fresh ? 0 : offset[i] - target;
+      const rate = fresh ? 0 : velocity[i];
+      const decay = Math.exp(-27 * dt),
+        step = (rate + 27 * error) * dt;
+      offset[i] = target + (error + step) * decay;
+      velocity[i] = (rate - 27 * step) * decay;
       for (let k = 0; k < layers.length; k++) {
         marker.position.set(side * (1.29 + k * 0.013), 0.45 + offset[i], z);
         marker.scale.set(1, layers[k].radius, layers[k].radius);
@@ -61,7 +70,14 @@ export function suspension() {
         wheels.setMatrixAt(i * layers.length + k, marker.matrix);
       }
     }
+    fresh = false;
     wheels.instanceMatrix.needsUpdate = true;
   }
-  return { wheels, update };
+  return {
+    wheels,
+    update,
+    reset() {
+      fresh = true;
+    },
+  };
 }

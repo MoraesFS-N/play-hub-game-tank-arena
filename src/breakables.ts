@@ -5,7 +5,7 @@ import type { Tank } from './sim';
 
 // Light scenery never blocks the authoritative shot or tank path.
 export function breakables(world: T.Scene, field: number) {
-  const pieces: { base: T.Vector3; group: T.Group; fall: number }[] = [];
+  const pieces: { base: T.Vector3; group: T.Group; tree: boolean; fall: number }[] = [];
   for (let i = 0; i < 54; i++) {
     const x = 35 * Math.sin(21.8 * i + 2),
       z = 35 * Math.cos(14.3 * i);
@@ -38,28 +38,39 @@ export function breakables(world: T.Scene, field: number) {
     group.position.set(x, elevation(x, z), z);
     group.rotation.y = i;
     world.add(group);
-    pieces.push({ base: group.position, group, fall: 0 });
+    pieces.push({ base: group.position, group, tree: i % 3 === 2, fall: 0 });
   }
   return (
     dt: number,
     tanks: (Tank | undefined)[],
-    shots: { x: number; z: number }[],
+    shots: { x: number; z: number; aim?: number }[],
     reduced: boolean,
     dust: (x: number, z: number) => void,
   ) => {
     for (const p of pieces) {
-      if (!p.group.visible) continue;
+      if (!p.group.visible || p.fall >= 1) continue;
       const { x, z } = p.base;
       if (!p.fall) {
-        if (
-          !tanks.some((t) => t?.hp && Math.hypot(x - t.x, z - t.z) < 2) &&
-          !shots.some((s) => Math.hypot(x - s.x, z - s.z) < 0.88)
-        )
-          continue;
+        const tank = tanks.find((t) => t?.hp && Math.hypot(x - t.x, z - t.z) < 2);
+        const shot = shots.find((s) => Math.hypot(x - s.x, z - s.z) < 0.88);
+        if (!tank && !shot) continue;
+        if (p.tree) {
+          p.group.rotation.order = 'YXZ';
+          p.group.rotation.y = tank
+            ? Math.hypot(tank.vx, tank.vz) > 0.2
+              ? Math.atan2(tank.vx, tank.vz)
+              : Math.atan2(x - tank.x, z - tank.z)
+            : (shot!.aim ?? Math.atan2(x - shot!.x, z - shot!.z));
+        }
         if (!reduced) dust(x, z);
         p.fall = 0.01;
       }
       p.fall += reduced ? 1 : dt * 2.6;
+      if (p.tree) {
+        p.group.rotation.x = Math.min(1, p.fall) ** 2 * 1.54;
+        p.group.scale.setScalar(1 - Math.min(1, p.fall) * 0.26);
+        continue;
+      }
       p.group.rotation.x = p.fall * 1.56;
       p.group.scale.y = 1 - Math.min(1, p.fall) * 0.67;
       if (p.fall >= 1) p.group.visible = false;

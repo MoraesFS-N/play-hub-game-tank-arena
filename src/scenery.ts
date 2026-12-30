@@ -27,8 +27,14 @@ function ruin(p: Part, x: number, z: number, w: number, d: number, h: number) {
         1 + rise / 2,
         z + side * (d / 2 - 0.24),
       );
-      if (i % 2)
-        p(box(0.05, 0.8, 0.05), 0x342924, x - w / 2 + i + 0.5, 1.22 + rise, z + side * (d / 2 - 0.24));
+      if (i % 2) {
+        const face = z + side * (d / 2 - 0.24);
+        for (const sign of [-1, 1]) {
+          p(box(0.044, 0.81, 0.044).rotateZ(0.17 * sign), 0x57382a, wallX + sign * 0.19, 1.26 + rise, face);
+          p(box(0.34, 0.17, 0.39).rotateZ(sign * 0.24), 0x948779, wallX + sign * 0.32, 1.02 + rise, face);
+        }
+        p(box(0.61, 0.033, 0.035).rotateZ(0.14), 0x392922, wallX, 1.32 + rise, face);
+      }
     }
     p(box(0.4, h, d - 0.8), 0x78736b, x + side * (w / 2 - 0.2), 0.45 + h / 2, z);
   }

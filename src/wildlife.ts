@@ -1,3 +1,4 @@
+import { roadDistance } from './ground';
 import * as T from 'three';
 import { elevation } from './relief';
 import fields from './fields.json';
@@ -39,6 +40,7 @@ export function wildlife(world: T.Scene, field: number) {
   const bunches: {
     x: number;
     z: number;
+    height: number;
     bend: number;
     direction: number;
     mesh: T.InstancedMesh;
@@ -54,7 +56,12 @@ export function wildlife(world: T.Scene, field: number) {
     const i = bunches.length;
     const mesh = i % 5 === 0 ? shrubs : grass,
       slot = mesh.count++;
-    bunches.push({ x, z, bend: 0, direction: i * 2.4, mesh, slot });
+    const height =
+      mesh === grass && roadDistance(field, x, z) > 3.6
+        ? 1 + 0.87 * Math.max(0, Math.sin(x * 0.48) + Math.cos(z * 0.54) - 0.72)
+        : 1;
+    marker.scale.set(1, height, 1);
+    bunches.push({ x, z, height, bend: 0, direction: i * 2.4, mesh, slot });
     marker.rotation.y = i * 2.4;
     marker.position.set(x, elevation(x, z) - 0.05, z);
     marker.updateMatrix();
@@ -109,6 +116,7 @@ export function wildlife(world: T.Scene, field: number) {
       if (!tank && !b.bend) return;
       b.bend = tank ? 1 : Math.max(0, b.bend - dt * 1.25);
       marker.position.set(b.x, elevation(b.x, b.z) - 0.05, b.z);
+      marker.scale.set(1, b.height, 1);
       marker.rotation.set(0, b.direction, Math.min(1.45, b.bend * 1.26));
       marker.updateMatrix();
       b.mesh.setMatrixAt(b.slot, marker.matrix);

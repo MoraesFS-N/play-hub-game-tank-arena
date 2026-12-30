@@ -24,6 +24,15 @@ function noise(scale: number, seed: number) {
   };
 }
 
+export function roadDistance(field: number, x: number, z: number) {
+  return field === 1
+    ? Math.min(Math.abs(x), Math.abs(z), Math.abs(Math.abs(x) - 20), Math.abs(Math.abs(z) - 19))
+    : Math.min(
+        Math.abs(x + 4 * Math.sin(z / 9)),
+        Math.abs(z - 3 * Math.sin(x / 8)),
+        Math.abs(Math.hypot(x, z) - 27),
+      );
+}
 export function ground(field: number) {
   const walls = fields[field];
   const c = document.createElement('canvas');
@@ -41,14 +50,7 @@ export function ground(field: number) {
     for (let col = 0; col < size; col++) {
       const x = col / 8 - 96,
         i = (y * size + col) * 4;
-      const r =
-        field === 1
-          ? Math.min(Math.abs(x), Math.abs(z), Math.abs(Math.abs(x) - 20), Math.abs(Math.abs(z) - 19))
-          : Math.min(
-              Math.abs(x + 4 * Math.sin(z / 9)),
-              Math.abs(z - 3 * Math.sin(x / 8)),
-              Math.abs(Math.hypot(x, z) - 27),
-            );
+      const r = roadDistance(field, x, z);
       const a = broad(col, y),
         b = clumps(col, y),
         f = gravel(col, y);
@@ -57,7 +59,11 @@ export function ground(field: number) {
       const rut = 1 - T.MathUtils.smoothstep(Math.abs(r - 1.23 + 0.16 * b), 0.12, 0.48);
       const wet =
         (1 - grass) * T.MathUtils.smoothstep(a * 0.7 + b * 0.48 + f * 0.18 + rut * 0.25, 0.13, 0.39);
-      const v = 36 * a + 29 * b + 19 * f + grit * 36 - rut * 13 - wet * 25;
+      const tread =
+        rut *
+        Math.max(0, Math.sin(12 * Math.max(Math.abs(x), Math.abs(z)) + 2 * r + f)) *
+        Math.max(0, 0.65 + b);
+      const v = 36 * a + 29 * b + 19 * f + grit * 36 - rut * 16 - tread * 24 - wet * 25;
       data.data[i] = 147 + v - 76 * grass;
       data.data[i + 1] = 121 + v - 33 * grass;
       data.data[i + 2] = 94 + v - 41 * grass;
@@ -79,7 +85,7 @@ export function ground(field: number) {
       }
       data.data[i + 3] = 255;
       // Three reads height from red and roughness from green.
-      relief[i] = 128 + 45 * grass - 35 * rut + (41 * b + 29 * f + grit * 15) * (1 - wet);
+      relief[i] = 128 + 45 * grass - 43 * rut - 38 * tread + (41 * b + 29 * f + grit * 15) * (1 - wet);
       relief[i + 1] = 232 - wet * 157 + f * 18;
       relief[i + 3] = 255;
     }

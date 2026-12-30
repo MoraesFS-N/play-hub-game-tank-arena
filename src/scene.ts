@@ -1,3 +1,4 @@
+import { hardware, insignia, recoilDistance } from './fittings';
 import { optics } from './optics';
 import { rig, netTexture, repair, dent } from './rig';
 import { theater, puddle } from './theater';
@@ -13,7 +14,7 @@ import fields from './fields.json';
 import { border, cover, wrecks, hamlet } from './scenery';
 import { wildlife } from './wildlife';
 import { surfaces, deposits } from './materials';
-import { forest } from './forest';
+import { forest, shafts } from './forest';
 import { imprint, drape, elevation, footing, terrainMesh } from './relief';
 import { belts, weatherArmor, wornPaint } from './armor';
 import { Quality } from './quality';
@@ -182,6 +183,7 @@ export function scene(
     }),
   );
   const releaseForest = field === 0 || field === 3 ? forest(world, wind, field === 3) : () => {};
+  const lightShafts = field === 0 || field === 3 ? shafts(world, sun, wind) : undefined;
   // Posts sit outside the driveable square and follow the embankment.
   world.add(
     assembly((part) => {
@@ -221,6 +223,7 @@ export function scene(
     const mine = id === playerId;
     const paint = [0x74874e, 0x93543b, 0x536467, 0x947848, 0x756455, 0x596044][id];
     const hull = assembly((p) => {
+      hardware(p);
       p(new T.BoxGeometry(2, 0.74, 3.2, 10, 5, 16), paint, 0, 0.84, 0);
       p(box(1.72, 0.14, 0.65), paint, 0, 1.2, 1.28, 0.28);
       p(box(1.45, 0.09, 0.62), 0x454438, 0, 1.23, -1.21);
@@ -266,12 +269,12 @@ export function scene(
           Math.sin(angle) * 0.69,
         );
       }
-      for (let j = 0; j < 3; j++)
-        p(new T.CylinderGeometry(0.157, 0.157, 0.07, 10), 0x867f69, 0, 1.58, 1.7 + j * 0.4, Math.PI / 2);
       p(box(0.7, 0.035, 0.05), 0xa6a086, 0, 1.77, -1.05);
       p(new T.CylinderGeometry(0.67, 0.79, 0.68, 12), paint, 0, 1.53, 0);
       p(new T.CylinderGeometry(0.38, 0.4, 0.15, 12), 0x33362a, -0.2, 1.94, -0.14);
       p(new T.CylinderGeometry(0.3, 0.32, 0.06, 12), paint, -0.2, 2.03, -0.14);
+      p(new T.TorusGeometry(0.298, 0.016, 5, 20), 0xa19b81, -0.2, 2.062, -0.14, Math.PI / 2);
+      p(box(0.23, 0.056, 0.07), 0x535449, -0.2, 2.05, -0.44);
       p(box(0.23, 0.13, 0.14), 0x151b18, -0.2, 2.1, 0.05);
       p(box(0.34, 0.18, 0.29), 0x36382c, 0.37, 1.98, 0.23);
       p(box(0.23, 0.11, 0.05), 0x578894, 0.37, 1.99, 0.39);
@@ -281,6 +284,11 @@ export function scene(
         for (let j = 0; j < 3; j++) p(box(0.24, 0.34, 0.32), paint, side * 0.81, 1.63, j * 0.34 - 0.4);
       }
       p(new T.CylinderGeometry(0.21, 0.26, 0.95, 12), paint, 0, 1.58, 1.13, Math.PI / 2);
+      p(box(0.26, 0.03, 1.18), mine ? 0x65e4ff : 0xea7149, 0.36, 1.89, 0);
+    });
+    const barrel = assembly((p) => {
+      for (let j = 0; j < 3; j++)
+        p(new T.CylinderGeometry(0.157, 0.157, 0.07, 10), 0x867f69, 0, 1.58, 1.7 + j * 0.4, Math.PI / 2);
       p(new T.CylinderGeometry(0.115, 0.15, 2.4, 12), 0x343732, 0, 1.58, 1.75, Math.PI / 2);
       p(new T.CylinderGeometry(0.18, 0.155, 0.44, 12), 0x47463e, 0, 1.58, 2.9, Math.PI / 2);
       p(new T.TorusGeometry(0.143, 0.032, 6, 14), 0x746e61, 0, 1.58, 3.12);
@@ -288,8 +296,9 @@ export function scene(
       for (const side of [-1, 1]) {
         for (let j = 0; j < 3; j++) p(box(0.04, 0.085, 0.05), 0x0d0d0c, side * 0.16, 1.58, 2.8 + j * 0.1);
       }
-      p(box(0.26, 0.03, 1.18), mine ? 0x65e4ff : 0xea7149, 0.36, 1.89, 0);
     });
+    turret.add(barrel);
+    const unit = insignia(id);
     hull.name = 'hull';
     for (const mesh of [hull, turret]) {
       weatherArmor(mesh, paintMap);
@@ -424,7 +433,7 @@ export function scene(
       gear.select(id);
       customize(turret, id, true);
     }
-    chassis.add(hull, turret, tracks.belt, wheels.wheels);
+    chassis.add(hull, turret, tracks.belt, wheels.wheels, unit, tracks.sprockets);
     group.add(chassis, contact, ring);
     world.add(group);
     const label = document.createElement('div');
@@ -452,7 +461,9 @@ export function scene(
       dust: 0,
       smoke: 0,
       lastCooldown: 0,
-      recoil: 0,
+      barrel,
+      unit,
+      recoil: 1,
     };
   });
   let protect = protectChassis(tanks[playerId].chassis);
@@ -804,6 +815,7 @@ export function scene(
     sun.position.y = 40 + 13 * Math.sin(phase * 0.5);
     weather.update(dt, x, z, scale, quality.level, reduceMotion.matches, phase);
     landscape.update(dt, wind.value);
+    lightShafts?.();
     for (const lamp of lamps) lamp.intensity = preview ? 0 : Math.max(0, 1.78 - sun.intensity) * 65;
     const height = elevation(x, z) * 0.5;
     camera.position.set(x, height + 29 * scale, z + 21 * scale);
@@ -834,6 +846,7 @@ export function scene(
       if (!t?.hp || (preview && i !== playerId)) {
         model.gear.reset();
         model.tracks.reset();
+        model.wheels.reset();
         model.suspension.reset();
         group.visible = false;
         label.hidden = true;
@@ -884,11 +897,10 @@ export function scene(
         'YXZ',
       );
       turret.rotation.y = preview ? 0.33 + 0.06 * Math.sin(wind.value * 0.32) : t.aim - t.yaw;
-      if (t.cooldown > model.lastCooldown + 0.2) model.recoil = 1;
+      if (t.cooldown > model.lastCooldown + 0.2) model.recoil = 0;
       model.lastCooldown = t.cooldown;
-      model.recoil = Math.max(0, model.recoil - dt * 5);
-      const kick = (reduceMotion.matches ? 0.06 : 0.28) * model.recoil ** 2;
-      turret.position.set(-Math.sin(turret.rotation.y) * kick, 0, -Math.cos(turret.rotation.y) * kick);
+      model.recoil = Math.min(1, model.recoil + dt);
+      model.barrel.position.z = -recoilDistance(model.recoil) * (reduceMotion.matches ? 0.2 : 1);
       const load = model.gear.update(t, dt, wind.value, model.suspension.pitch, reduceMotion.matches);
       model.exhaust -= dt;
       if (!preview && !reduceMotion.matches && model.exhaust <= 0 && Math.hypot(t.vx, t.vz) > 0.3) {
@@ -1005,7 +1017,7 @@ export function scene(
     }
     for (const f of clouds) {
       if (f.owner !== undefined && !poses[f.owner]?.hp) f.life = 0;
-      f.life -= dt * (f.ambient ? 0.28 : f.smoke ? 0.78 : 1.65);
+      f.life -= dt * (f.ambient ? 0.28 : f.smoke ? 0.78 : f.vx || f.vz ? 1.65 : 0.82);
       f.sprite.visible = f.life > 0;
       if (!f.sprite.visible) continue;
       if (f.vx || f.vz) {
@@ -1035,9 +1047,13 @@ export function scene(
         f.sprite.scale.setScalar(1.2 + 3.8 * (1 - f.life));
         continue;
       }
-      f.sprite.material.opacity = f.life * (f.smoke ? 0.82 : 0.42);
+      f.sprite.material.opacity = f.life * (f.smoke ? 0.82 : 0.27);
       f.sprite.scale.setScalar((1.35 - f.life) * 2.25);
-      f.sprite.position.x += dt * 0.52;
+      if (!reduceMotion.matches) {
+        const gust = 0.84 + 0.38 * Math.sin(wind.value * 1.25 + f.sprite.position.z * 0.17);
+        f.sprite.position.x += dt * gust;
+        f.sprite.position.z += dt * gust * 0.38;
+      }
       f.sprite.position.y += dt * (f.smoke ? 2.5 : 0.62);
     }
     protect(!preview && !!own?.hp);
@@ -1052,7 +1068,10 @@ export function scene(
   }
   function dispose(final = true) {
     window.removeEventListener('resize', resize);
-    for (const { label } of tanks) label.remove();
+    for (const { label, unit } of tanks) {
+      label.remove();
+      unit.material.map?.dispose();
+    }
     world.traverse((object) => {
       if (object instanceof T.Mesh) {
         object.geometry.dispose();

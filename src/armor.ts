@@ -50,6 +50,32 @@ export function belts() {
     arc = Math.PI * radius,
     loop = 2 * (arc + length);
   const offsets = [0, 0];
+  const rotation = [0, 0];
+  // A tooth passes the contact point for every link advanced.
+  const teeth = 14;
+  const outline = new T.Shape();
+  for (let n = 0; n < teeth * 4; n++) {
+    const a = (n * Math.PI) / (teeth * 2),
+      r = n % 4 < 2 ? 0.366 : 0.315;
+    const point = [r * Math.cos(a), r * Math.sin(a)] as const;
+    if (n === 0) outline.moveTo(...point);
+    else outline.lineTo(...point);
+  }
+  outline.closePath();
+  for (let n = 0; n < 7; n++) {
+    const a = (n * 2 * Math.PI) / 7;
+    const hole = new T.Path();
+    hole.absarc(0.233 * Math.cos(a), 0.233 * Math.sin(a), 0.047, 0, Math.PI * 2, true);
+    outline.holes.push(hole);
+  }
+  const sprockets = new T.InstancedMesh(
+    new T.ExtrudeGeometry(outline, { depth: 0.033, bevelEnabled: false, curveSegments: 4 })
+      .translate(0, 0, -0.0165)
+      .rotateY(Math.PI / 2),
+    new T.MeshStandardMaterial({ color: 0x827966, metalness: 0.44, roughness: 0.62 }),
+    2,
+  );
+  sprockets.frustumCulled = false;
   let yaw: number | undefined;
   function update(tank: Tank, dt: number, base = 0, pitch = 0, roll = 0, soil = 0, snow = false) {
     const delta = tank.yaw - (yaw ?? tank.yaw);
@@ -62,7 +88,11 @@ export function belts() {
     const coating = snow ? 0xffffff : 0xc09060;
     for (let k = 0; k < 2; k++) {
       const side = k * 2 - 1;
-      offsets[k] = (offsets[k] + drive(tank, side, turn, dt) + loop) % loop;
+      const advance = drive(tank, side, turn, dt);
+      offsets[k] = T.MathUtils.euclideanModulo(offsets[k] + advance, loop);
+      rotation[k] = (rotation[k] + (advance * count * 2 * Math.PI) / (loop * teeth)) % (Math.PI * 2);
+      stamp.makeRotationX(rotation[k]).setPosition(side * 1.343, 0.47, -length / 2);
+      sprockets.setMatrixAt(k, stamp);
       for (let j = 0; j < count; j++) {
         const d = (offsets[k] + (loop * j) / count) % loop;
         const bottom = d >= length + arc;
@@ -91,11 +121,13 @@ export function belts() {
         belt.setMatrixAt(k * count + j, stamp);
       }
     }
+    sprockets.instanceMatrix.needsUpdate = true;
     belt.instanceColor!.needsUpdate = true;
     belt.instanceMatrix.needsUpdate = true;
   }
   return {
     belt,
+    sprockets,
     update,
     reset() {
       yaw = undefined;
