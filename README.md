@@ -91,3 +91,9 @@ O casco local usa prioridade de profundidade durante o jogo para permanecer vis�
 ### Acabamento dos blindados
 
 O desgaste usa uma textura procedural compartilhada e fixa no veículo. O shader do jogador destaca arestas expostas sem marcar as diagonais internas das placas. As camuflagens Mata, Deserto e Ártica têm contornos irregulares. Urbana e Basalto mantêm o padrão digital. As bolsas acompanham o casco, enquanto a lona e os ramos da pintura Mata giram com a torre. Os acessórios são visuais e não participam das colisões.
+
+### Visibilidade e efeitos
+
+No treino, a visibilidade é decidida antes da interpolação. Um adversário oculto deixa de imprimir esteiras e o próximo trecho começa na posição em que reaparecer. Marcas anteriores desbotam em oito segundos. O casco local permanece ativo enquanto o jogador estiver vivo.
+
+Elos, rede, antena, carga, fumaça de aceleração e amassados são visuais. Os faróis locais acompanham a iluminação. Vegetação, bandeiras, poças e ruínas compõem os cenários. Os reflexos aproximam a luz do céu. O efeito de refração prioriza um pulso por vez e respeita movimento reduzido. Até 160 fragmentos ficam em cena com substituição dos mais antigos.

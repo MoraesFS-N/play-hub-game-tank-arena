@@ -1,3 +1,4 @@
+import { elevation } from './relief';
 import * as T from 'three';
 import { trackLength, trackOffset, treadWidth } from './hull';
 import type { Tank } from './sim';
@@ -8,14 +9,15 @@ export function drive(tank: Tank, side: number, turn: number, dt: number) {
 
 // One instanced belt per vehicle. Follow the top run and curved returns around the idlers.
 export function belts() {
-  const count = 30;
+  const count = 44;
   const belt = new T.InstancedMesh(
-    new T.BoxGeometry(treadWidth, 0.075, 0.145),
+    new T.BoxGeometry(treadWidth, 0.075, 0.164),
     new T.MeshStandardMaterial({ roughness: 0.68, metalness: 0.42 }),
     count * 2,
   );
   belt.frustumCulled = false;
   const stamp = new T.Matrix4(),
+    dirt = new T.Color(),
     color = new T.Color();
   const radius = 0.41,
     length = trackLength - 2 * radius - 0.1,
@@ -25,12 +27,15 @@ export function belts() {
   let yaw: number | undefined;
   for (let i = 0; i < count * 2; i++)
     belt.setColorAt(i, color.set(i % 5 === 0 ? 0x746c57 : i % 2 ? 0x514d45 : 0x403e38));
-  function update(tank: Tank, dt: number) {
+  function update(tank: Tank, dt: number, base = 0, pitch = 0, roll = 0, soil = 0, snow = false) {
     const delta = tank.yaw - (yaw ?? tank.yaw);
     const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
     const initial = yaw === undefined;
     yaw = tank.yaw;
     if (!initial && Math.abs(turn) < 0.00001 && !tank.vx && !tank.vz) return;
+    const s = Math.sin(tank.yaw),
+      c = Math.cos(tank.yaw);
+    const coating = snow ? 0xe3ecf5 : 0x715133;
     for (let k = 0; k < 2; k++) {
       const side = k * 2 - 1;
       offsets[k] = (offsets[k] + drive(tank, side, turn, dt) + loop) % loop;
@@ -40,10 +45,29 @@ export function belts() {
         const t = bottom ? d - length - arc : d;
         const angle = Math.max(0, (t - length) / radius) + (bottom ? Math.PI : 0);
         const z = (bottom ? -1 : 1) * (Math.min(t, length) - length / 2) + Math.sin(angle) * radius;
-        stamp.makeRotationX(angle).setPosition(side * trackOffset, 0.47 + radius * Math.cos(angle), z);
+        const x = side * trackOffset;
+        const height = (u: number) =>
+          elevation(tank.x + x * c + u * s, tank.z - x * s + u * c) - base + pitch * u - roll * x;
+        const flat = t < length;
+        const drop =
+          bottom && flat
+            ? T.MathUtils.clamp(height(z), -0.12, 0.12)
+            : flat
+              ? -0.045 * Math.sin((t * Math.PI) / length) ** 2
+              : 0;
+        const slope = bottom && flat ? Math.atan((height(z - 0.08) - height(z + 0.08)) / 0.16) : 0;
+        stamp.makeRotationX(angle + slope).setPosition(x, 0.47 + radius * Math.cos(angle) + drop, z);
+        const i = k * count + j;
+        belt.setColorAt(
+          i,
+          color
+            .set(i % 5 === 0 ? 0x746c57 : i % 2 ? 0x514d45 : 0x403e38)
+            .lerp(dirt.set(coating), soil * (0.26 + 0.54 * Math.sin(i * 13) ** 2)),
+        );
         belt.setMatrixAt(k * count + j, stamp);
       }
     }
+    belt.instanceColor!.needsUpdate = true;
     belt.instanceMatrix.needsUpdate = true;
   }
   return {

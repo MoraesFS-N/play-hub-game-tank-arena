@@ -47,6 +47,7 @@ export function protectChassis(chassis: T.Group) {
   const materials = new Set<T.Material>();
   chassis.traverse((object) => {
     if (!(object instanceof T.Mesh)) return;
+    object.frustumCulled = false;
     for (const mat of Array.isArray(object.material) ? object.material : [object.material])
       materials.add(mat);
   });
@@ -63,4 +64,13 @@ export function horizontalLimit(aspect: number) {
   const scale = Math.max(1, Math.min(1.65, 1 / aspect));
   const halfSpan = aspect * scale * 29 * Math.tan((23 * Math.PI) / 180);
   return T.MathUtils.clamp(40 - halfSpan + 3.5, 31, 40);
+}
+
+// Decide visibility before interpolation. Hidden poses must not drive secondary effects.
+export function projected<T extends { id: number }>(
+  tanks: (T | undefined)[],
+  player: number,
+  visible: (tank: T) => boolean,
+) {
+  return tanks.map((t) => (t && (t.id === player || visible(t)) ? t : undefined));
 }

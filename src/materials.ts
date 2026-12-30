@@ -41,9 +41,13 @@ export function surfaces(floor: T.MeshStandardMaterial, time: { value: number },
         '#include <opaque_fragment>',
         `
         vec3 reflected=reflect(-normalize(vViewPosition),normal);
-        float slick=1.-smoothstep(0.13,0.42,roughnessFactor);
+        vec2 groundXZ=vec2(vMapUv.x-0.5,0.5-vMapUv.y)*192.;
+        float basin=sin(0.58*groundXZ.x+0.33*groundXZ.y)+cos(0.85*groundXZ.y-0.25*groundXZ.x)+0.35*sin(2.2*groundXZ.x+groundXZ.y);
+        float slick=(1.-smoothstep(0.49,0.69,roughness))*smoothstep(1.12,1.44,basin);
+        reflected.y+=0.09*sin(11.*groundXZ.x+phase*2.)*cos(6.*groundXZ.y-phase);
+        
         float horizon=smoothstep(-0.2,0.55,reflected.y+0.14*sin(31.*reflected.x));
-        outgoingLight=mix(outgoingLight,vec3(0.38,0.52,0.69),slick*horizon*0.32);
+        outgoingLight=mix(outgoingLight,vec3(0.38,0.52,0.69),slick*(0.12+0.42*horizon));
         #include <opaque_fragment>
       `,
       );

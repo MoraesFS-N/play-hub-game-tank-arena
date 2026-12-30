@@ -22,7 +22,7 @@ export interface LiveState {
   done: boolean;
   winners: number[];
   tanks: TankView[];
-  shots: { x: number; z: number }[];
+  shots: { x: number; z: number; aim?: number }[];
   events: SimEvent[];
 }
 
@@ -48,7 +48,10 @@ function point(value: unknown): value is { x: number; z: number } {
 
 function event(value: unknown): value is SimEvent {
   return (
-    record(value) && (value.type === 'fire' || value.type === 'hit' || value.type === 'death') && point(value)
+    record(value) &&
+    (value.ricochet === undefined || typeof value.ricochet === 'boolean') &&
+    (value.type === 'fire' || value.type === 'hit' || value.type === 'death') &&
+    point(value)
   );
 }
 
@@ -102,7 +105,7 @@ export function readLiveMessage(data: unknown): LiveState | { type: 'closed' } |
       !Array.isArray(winners) ||
       !winners.every(seat) ||
       !Array.isArray(shots) ||
-      !shots.every(point) ||
+      !shots.every((s) => record(s) && (s.aim === undefined || number(s.aim)) && point(s)) ||
       !Array.isArray(events) ||
       !events.every(event) ||
       !Array.isArray(value.tanks) ||

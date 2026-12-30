@@ -65,7 +65,7 @@ export function forest(world: T.Scene, wind: { value: number }, snow = false) {
           `
         #include <begin_vertex>
         vec3 center=instanceMatrix[3].xyz;
-        transformed.x+=0.085*sin(windTime*1.7+center.x*0.4+center.z*0.3);
+        transformed.x+=(0.075+0.042*sin(windTime*0.84+center.z*0.2))*sin(windTime*1.7+center.x*0.4+center.z*0.3);
         transformed.z+=0.055*cos(windTime+center.x*0.4);
      `,
         );
@@ -108,6 +108,19 @@ export function forest(world: T.Scene, wind: { value: number }, snow = false) {
     }
   }
   trees.castShadow = trees.receiveShadow = true;
+  trunks.material.onBeforeCompile = (shader) => {
+    shader.uniforms.windTime = wind;
+    shader.vertexShader =
+      'uniform float windTime;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      vec3 origin=instanceMatrix[3].xyz;
+      transformed.x+=0.13*(position.y+0.5)*sin(1.7*windTime+origin.x*0.4+origin.z*0.3);
+      `,
+      );
+  };
   world.add(trees, trunks);
   return () => {
     texture.dispose();

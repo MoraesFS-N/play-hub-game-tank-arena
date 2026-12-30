@@ -43,6 +43,7 @@ export interface SimEvent {
   x: number;
   z: number;
   type: 'hit' | 'fire' | 'death';
+  ricochet?: boolean;
 }
 
 export const walls = fields[0];
@@ -381,6 +382,7 @@ export class Sim {
             shot.aim = Math.atan2(side ? -dx : dx, end ? -dz : dz);
             shot.x += Math.sin(shot.aim) * 0.001;
             shot.z += Math.cos(shot.aim) * 0.001;
+            this.events[this.events.length - 1].ricochet = true;
             shot.bounced = true;
             return true;
           }

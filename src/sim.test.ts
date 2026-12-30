@@ -165,5 +165,6 @@ it('reflects glancing shots once but absorbs frontal hits', () => {
   sim.step(1 / 60, idle);
   expect(sim.shots).toHaveLength(1);
   expect(sim.shots[0].bounced).toBe(true);
+  expect(sim.events.filter((e) => e.ricochet)).toHaveLength(1);
   expect(Math.cos(sim.shots[0].aim)).toBeGreaterThan(0);
 });

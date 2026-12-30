@@ -16,9 +16,35 @@ export function wildlife(world: T.Scene, field: number) {
     vertices.push(x - 0.05, 0, z, x + 0.05, 0, z, x * 1.9, 0.22 + random() * 0.54, z * 1.8);
   }
   blades.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
-  const count = [1150, 165, 320, 410][field];
+  const count = [1650, 285, 470, 690][field];
+  const leaves = new T.BufferGeometry();
+  const fans: number[] = [];
+  for (let j = 0; j < 11; j++) {
+    const a = j * 2.4,
+      s = Math.sin(a),
+      c = Math.cos(a),
+      h = 0.24 + 0.55 * random();
+    const tip = [0.56 * s, h, 0.56 * c];
+    const left = [0.32 * s + 0.1 * c, h * 0.84, 0.32 * c - 0.1 * s],
+      right = [0.32 * s - 0.1 * c, h * 0.84, 0.32 * c + 0.1 * s];
+    fans.push(0, 0, 0, ...left, ...right, ...left, ...tip, ...right);
+  }
+  leaves.setAttribute('position', new T.Float32BufferAttribute(fans, 3));
   const grass = new T.InstancedMesh(blades, new T.MeshBasicMaterial({ side: T.DoubleSide }), count);
-  const bunches: { x: number; z: number; bend: number }[] = [];
+  const shrubs = new T.InstancedMesh(
+    leaves,
+    new T.MeshBasicMaterial({ side: T.DoubleSide }),
+    Math.ceil(count / 5),
+  );
+  const bunches: {
+    x: number;
+    z: number;
+    bend: number;
+    direction: number;
+    mesh: T.InstancedMesh;
+    slot: number;
+  }[] = [];
+  grass.count = shrubs.count = 0;
   const color = new T.Color();
   while (bunches.length < count) {
     const x = random() * 79 - 39.5,
@@ -26,16 +52,33 @@ export function wildlife(world: T.Scene, field: number) {
     if (fields[field].some((w) => Math.abs(w.x - x) < w.w / 2 + 0.3 && Math.abs(w.z - z) < w.d / 2 + 0.3))
       continue;
     const i = bunches.length;
-    bunches.push({ x, z, bend: 0 });
+    const mesh = i % 5 === 0 ? shrubs : grass,
+      slot = mesh.count++;
+    bunches.push({ x, z, bend: 0, direction: i * 2.4, mesh, slot });
+    marker.rotation.y = i * 2.4;
     marker.position.set(x, elevation(x, z) - 0.05, z);
     marker.updateMatrix();
-    grass.setMatrixAt(i, marker.matrix);
-    grass.setColorAt(
-      i,
-      color.set([0x758342, 0x777650, 0xb99150, 0x788685][field]).multiplyScalar(0.38 + random() * 0.8),
+    mesh.setMatrixAt(slot, marker.matrix);
+    mesh.setColorAt(
+      slot,
+      color
+        .set(
+          mesh === shrubs
+            ? [0x568443, 0x648049, 0xae9641, 0x587264][field]
+            : [0x758342, 0x777650, 0xb99150, 0x788685][field],
+        )
+        .multiplyScalar(0.38 + random() * 0.8),
     );
   }
-  world.add(grass);
+  world.add(grass, shrubs);
+  function blast(x: number, z: number, radius: number) {
+    for (const b of bunches) {
+      const distance = Math.hypot(b.x - x, b.z - z);
+      if (distance >= radius) continue;
+      b.bend = Math.max(b.bend, 1.45 - distance / radius);
+      b.direction = Math.atan2(b.z - z, x - b.x);
+    }
+  }
   const wings = new T.BufferGeometry();
   const wingPositions = new T.Float32BufferAttribute(new Float32Array(18), 3);
   wings.setAttribute('position', wingPositions);
@@ -61,17 +104,17 @@ export function wildlife(world: T.Scene, field: number) {
   function update(dt: number, tanks: (Tank | undefined)[], reduced: boolean) {
     if (reduced) return;
     let dirty = false;
-    bunches.forEach((b, i) => {
+    bunches.forEach((b) => {
       const tank = tanks.find((t) => t?.hp && Math.abs(t.x - b.x) < 1.65 && Math.abs(t.z - b.z) < 1.65);
       if (!tank && !b.bend) return;
       b.bend = tank ? 1 : Math.max(0, b.bend - dt * 1.25);
       marker.position.set(b.x, elevation(b.x, b.z) - 0.05, b.z);
-      marker.rotation.set(0, i * 2.4, b.bend * 1.26);
+      marker.rotation.set(0, b.direction, Math.min(1.45, b.bend * 1.26));
       marker.updateMatrix();
-      grass.setMatrixAt(i, marker.matrix);
+      b.mesh.setMatrixAt(b.slot, marker.matrix);
       dirty = true;
     });
-    if (dirty) grass.instanceMatrix.needsUpdate = true;
+    if (dirty) grass.instanceMatrix.needsUpdate = shrubs.instanceMatrix.needsUpdate = true;
     age += dt;
     birds.visible = age < 4;
     if (!birds.visible) return;
@@ -97,12 +140,12 @@ export function wildlife(world: T.Scene, field: number) {
     birds.instanceMatrix.needsUpdate = true;
   }
   function burn(x: number, z: number) {
-    bunches.forEach((b, i) => {
+    bunches.forEach((b) => {
       if (Math.hypot(b.x - x, b.z - z) < 0.95) {
-        grass.setColorAt(i, color.set(0x28221e));
-        grass.instanceColor!.needsUpdate = true;
+        b.mesh.setColorAt(b.slot, color.set(0x28221e));
+        b.mesh.instanceColor!.needsUpdate = true;
       }
     });
   }
-  return { scatter, update, burn };
+  return { scatter, update, burn, blast };
 }

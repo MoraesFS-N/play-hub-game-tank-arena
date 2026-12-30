@@ -1,7 +1,10 @@
-import { stowage, foliage, packs } from './stowage';
+import { optics } from './optics';
+import { rig, netTexture, repair, dent } from './rig';
+import { theater, puddle } from './theater';
+import { foliage } from './stowage';
 import { camouflage } from './livery';
 import { plating, crown } from './plating';
-import { attackerOf, particleMask, protectChassis, horizontalLimit } from './visibility';
+import { projected, attackerOf, particleMask, protectChassis, horizontalLimit } from './visibility';
 import { battlefield } from './battlefield';
 import type { Combat } from './combat';
 import { breakables } from './breakables';
@@ -30,7 +33,7 @@ export interface SceneState {
   visible?: (t: Tank) => boolean;
   tanks: (SceneTank | undefined)[];
   events: SimEvent[];
-  shots: { x: number; z: number }[];
+  shots: { x: number; z: number; aim?: number }[];
 }
 
 function lerpAngle(from: number, to: number, alpha: number) {
@@ -84,6 +87,7 @@ export function scene(
   floor.receiveShadow = true;
   world.add(floor);
   const weather = sky(world, sun, floor.material, haze, field);
+  const landscape = theater(world, field);
   const quality = new Quality();
   // Bake fixed parts together so each assembly needs just one draw call.
   function assembly(
@@ -206,13 +210,14 @@ export function scene(
   const shadeMap = new T.CanvasTexture(shadeCanvas);
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const paintMap = wornPaint();
+  const net = netTexture();
   const camo = camouflage();
   const soilTint = new T.Color([0x75522e, 0x827465, 0xc89454, 0xceebff][field]);
   const tanks = names.map((name, id) => {
     const mine = id === playerId;
     const paint = [0x74874e, 0x93543b, 0x536467, 0x947848, 0x756455, 0x596044][id];
     const hull = assembly((p) => {
-      p(box(2, 0.74, 3.2), paint, 0, 0.84, 0);
+      p(new T.BoxGeometry(2, 0.74, 3.2, 10, 5, 16), paint, 0, 0.84, 0);
       p(box(1.72, 0.14, 0.65), paint, 0, 1.2, 1.28, 0.28);
       p(box(1.45, 0.09, 0.62), 0x454438, 0, 1.23, -1.21);
       for (let i = -2; i <= 2; i++) p(box(0.13, 0.04, 0.28), 0x3a3f30, i * 0.28, 1.33, 1.08, 0.28);
@@ -259,7 +264,7 @@ export function scene(
       p(box(0.34, 0.18, 0.29), 0x36382c, 0.37, 1.98, 0.23);
       p(box(0.23, 0.11, 0.05), 0x578894, 0.37, 1.99, 0.39);
       p(box(1.24, 0.41, 0.43), 0x474639, 0, 1.55, -0.88);
-      p(new T.CylinderGeometry(0.026, 0.03, 1.17, 6), 0x2e322d, -0.52, 2.13, -0.73);
+
       for (const side of [-1, 1]) {
         for (let j = 0; j < 3; j++) p(box(0.24, 0.34, 0.32), paint, side * 0.81, 1.63, j * 0.34 - 0.4);
       }
@@ -273,6 +278,7 @@ export function scene(
       }
       p(box(0.26, 0.03, 1.18), mine ? 0x65e4ff : 0xea7149, 0.36, 1.89, 0);
     });
+    hull.name = 'hull';
     for (const mesh of [hull, turret]) {
       weatherArmor(mesh, paintMap);
       materials.armor.push(mesh.material);
@@ -322,7 +328,6 @@ export function scene(
       const part = assembly((p) => {
         const model = mine ? index : id;
         plating(p, model, paint);
-        packs(p, model);
       });
       weatherArmor(part, paintMap);
       materials.armor.push(part.material);
@@ -334,7 +339,7 @@ export function scene(
       const i = mine ? index : id;
       const accessory = assembly((p) => {
         crown(p, i, paint);
-        stowage(p, i);
+
         if (i === 0 || i === 4) {
           // Broad bustle and open storage rails on heavier turret profiles.
           const rear = i === 4 ? -1.36 : -1.19;
@@ -391,7 +396,9 @@ export function scene(
     });
     const branches = mine ? assembly(foliage) : undefined;
     if (branches) turret.add(branches);
+    const gear = rig(chassis, turret, net, assembly);
     const choose = (n: number, livery = 0) => {
+      gear.select(n);
       camo.select(livery);
       if (branches) branches.visible = livery === 1;
       plates.forEach((part, i) => (part.visible = i === n));
@@ -401,7 +408,10 @@ export function scene(
       customize(turret, n, true, livery !== 0);
     };
     if (mine) choose(variant, pattern);
-    else customize(turret, id, true);
+    else {
+      gear.select(id);
+      customize(turret, id, true);
+    }
     chassis.add(hull, turret, tracks.belt, wheels.wheels);
     group.add(chassis, contact, ring);
     world.add(group);
@@ -413,6 +423,10 @@ export function scene(
     return {
       group,
       chassis,
+      hull,
+      plates,
+      gear,
+      exhaust: 0,
       contact,
       tracks,
       choose,
@@ -429,7 +443,14 @@ export function scene(
       recoil: 0,
     };
   });
-  const protect = protectChassis(tanks[playerId].chassis);
+  let protect = protectChassis(tanks[playerId].chassis);
+  const lamps = [-1, 1].map((side) => {
+    const lamp = new T.SpotLight(0xffdc97, 0, 12, 0.41, 0.74, 1.5);
+    lamp.position.set(0.72 * side, 1.17, 1.73);
+    lamp.target.position.set(side * 1.5, 0, 7.4);
+    tanks[playerId].chassis.add(lamp, lamp.target);
+    return lamp;
+  });
   const shots = new T.InstancedMesh(
     new T.SphereGeometry(0.18, 8, 6),
     new T.MeshBasicMaterial({ color: 0xffeb90 }),
@@ -477,6 +498,21 @@ export function scene(
   paint.fillRect(0, 0, 64, 64);
   const glowMap = new T.CanvasTexture(glow);
   for (const f of fx) f.m.material.map = glowMap;
+  const distortion = optics(world);
+  const tracerGeometry = new T.ConeGeometry(0.076, 2.4, 6).rotateX(-Math.PI / 2).translate(0, 0, -1.2);
+  const tracers = new T.InstancedMesh(
+    tracerGeometry,
+    new T.MeshBasicMaterial({
+      color: 0xffac46,
+      transparent: true,
+      opacity: 0.88,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+    64,
+  );
+  tracers.frustumCulled = false;
+  world.add(tracers);
   const halos = new T.InstancedMesh(
     new T.PlaneGeometry(1.55, 1.55),
     new T.MeshBasicMaterial({
@@ -494,7 +530,7 @@ export function scene(
   world.add(flash);
   const embers = new T.InstancedMesh(
     new T.IcosahedronGeometry(0.062),
-    new T.MeshBasicMaterial({ color: 0xffb748 }),
+    new T.MeshBasicMaterial({ color: 0xffffff }),
     96,
   );
   embers.frustumCulled = false;
@@ -502,6 +538,8 @@ export function scene(
   world.add(embers);
   const fragments = Array.from({ length: 96 }, () => ({
     scrap: false,
+    water: false,
+    settle: false,
     p: new T.Vector3(),
     v: new T.Vector3(),
     life: 0,
@@ -514,19 +552,34 @@ export function scene(
   debris.frustumCulled = false;
   debris.count = 0;
   world.add(debris);
+  const wreckage = new T.InstancedMesh(
+    new T.BoxGeometry(0.38, 0.07, 0.23),
+    new T.MeshStandardMaterial({ color: 0x39362f, metalness: 0.44 }),
+    160,
+  );
+  wreckage.count = 0;
+  wreckage.frustumCulled = false;
+  world.add(wreckage);
+  let wreckIndex = 0;
+  const rotationStamp = new T.Matrix4();
+  const sparkColor = new T.Color();
   const stamp = new T.Matrix4();
   let nextFragment = 0;
   function burst(e: SimEvent) {
     if (reduceMotion.matches) return;
     const death = e.type === 'death';
+    if (!e.ricochet) fauna.blast(e.x, e.z, death ? 8 : 4);
+    distortion.pulse(e);
     for (let i = 0; i < (death ? 28 + quality.level * 8 : 9 + quality.level * 3); i++) {
       const bit = fragments[nextFragment++ % fragments.length];
       const angle = Math.random() * Math.PI * 2,
-        speed = 2 + Math.random() * (death ? 7 : 4);
+        speed = 2 + Math.random() * (death ? 7 : e.ricochet ? 12 : 4);
       bit.scrap = death && i % 3 === 0;
+      bit.settle = bit.scrap;
+      bit.water = false;
       bit.p.set(e.x, elevation(e.x, e.z) + 1.55, e.z);
       bit.v.set(Math.sin(angle) * speed, Math.random() * (death ? 6 : 3), Math.cos(angle) * speed);
-      bit.life = 0.14 + Math.random() * (death ? 0.56 : 0.19);
+      bit.life = bit.settle ? 2 : 0.14 + Math.random() * (death ? 0.56 : 0.19);
     }
   }
   const clouds = Array.from({ length: 120 }, () => {
@@ -569,9 +622,35 @@ export function scene(
   const mask = particleMask(world);
   let rotation = 0;
   let slot = 0;
+  const visibleTanks = () =>
+    state.visible ? projected(state.tanks, playerId, (t) => state.visible!(t)) : state.tanks;
   function effects() {
-    trails.step(state.tanks);
+    const seen = visibleTanks();
+    trails.step(seen);
+    seen.forEach((t, i) => {
+      if (!t?.hp) return;
+      const prev = last[i],
+        model = tanks[i];
+      const plate = model.plates.find((p) => p.visible)!;
+      if (!prev?.hp || prev.hp < t.hp) {
+        repair(model.hull.geometry);
+        repair(plate.geometry);
+        return;
+      }
+      if (prev.hp === t.hp) return;
+      const hit = state.events.find((e) => e.type === 'hit' && Math.hypot(e.x - t.x, e.z - t.z) < 2.3);
+      const angle =
+        (hit ? Math.atan2(hit.x - t.x, hit.z - t.z) : i === playerId ? (state.combat?.bearing ?? 0) : t.yaw) -
+        t.yaw;
+      for (const mesh of [model.hull, plate])
+        dent(mesh.geometry, 1.14 * Math.sin(angle), 1.42 * Math.cos(angle));
+    });
     for (const e of state.events) {
+      if (e.ricochet) {
+        burst(e);
+        continue;
+      }
+      if (e.type === 'fire' && !reduceMotion.matches) distortion.pulse(e);
       battle.event(e);
       const f = fx[slot++ % fx.length];
       f.age = 0;
@@ -649,7 +728,7 @@ export function scene(
   );
   let last: SceneState['tanks'] = [];
   function beforeStep() {
-    last = state.tanks.map((t) => t && { ...t });
+    last = visibleTanks().map((t) => t && { ...t });
   }
   let preview = !online;
   let follow = false;
@@ -665,7 +744,7 @@ export function scene(
         clouds[(cloudIndex - 1) % clouds.length].ambient = true;
       }
     }
-    const poses = state.tanks.map((t, i) => {
+    const poses = visibleTanks().map((t, i) => {
       const from = last[i];
       if (!from?.hp || !t?.hp) return t;
       const pose = {
@@ -681,10 +760,11 @@ export function scene(
     const own = poses[playerId];
     const attacker = own?.respawn && state.combat ? attackerOf(state.combat.feed, playerId) : undefined;
     const killer = attacker === undefined ? undefined : poses[attacker];
-    const me =
-      own?.respawn && killer?.hp && !reduceMotion.matches && (!state.visible || state.visible(killer))
-        ? killer
-        : own;
+    const me = own?.respawn && killer?.hp && !reduceMotion.matches ? killer : own;
+    if (preview)
+      poses.forEach((_, i) => {
+        if (i !== playerId) poses[i] = undefined;
+      });
     if (preview && me) poses[playerId] = { ...me, x: camera.aspect < 0.89 ? -17 : -9, z: -34 };
     fauna.update(dt, poses, reduceMotion.matches);
     if (!preview)
@@ -711,6 +791,8 @@ export function scene(
     sun.position.x = -47 + 24 * Math.sin(phase);
     sun.position.y = 40 + 13 * Math.sin(phase * 0.5);
     weather.update(dt, x, z, scale, quality.level, reduceMotion.matches, phase);
+    landscape.update(dt, wind.value);
+    for (const lamp of lamps) lamp.intensity = preview ? 0 : Math.max(0, 1.78 - sun.intensity) * 65;
     const height = elevation(x, z) * 0.5;
     camera.position.set(x, height + 29 * scale, z + 21 * scale);
     camera.lookAt(x, height, z);
@@ -737,7 +819,8 @@ export function scene(
     tanks.forEach((model, i) => {
       const { group, turret, label, ring } = model;
       const t = poses[i];
-      if (!t?.hp || (preview && i !== playerId) || (!preview && state.visible && !state.visible(t))) {
+      if (!t?.hp || (preview && i !== playerId)) {
+        model.gear.reset();
         model.tracks.reset();
         model.suspension.reset();
         group.visible = false;
@@ -748,9 +831,18 @@ export function scene(
       if (!group.visible) model.soil.value = 0;
       if (!preview) model.soil.value = Math.min(1, model.soil.value + (dt * Math.hypot(t.vx, t.vz)) / 85);
 
-      model.tracks.update(t, dt);
       const groundPose = footing(t.x, t.z, t.yaw);
       const base = groundPose.y - 0.025;
+      const wet = floor.material.roughness < 0.7;
+      model.tracks.update(
+        t,
+        dt,
+        base,
+        groundPose.pitch,
+        groundPose.roll,
+        model.soil.value * (wet ? 1 : 0.48),
+        field === 3,
+      );
       model.wheels.update(t, base, groundPose.pitch, groundPose.roll, dt);
       model.scars.visible = t.hp < 100;
       model.scars.geometry.setDrawRange(0, t.hp <= 35 ? Infinity : 378);
@@ -785,15 +877,27 @@ export function scene(
       model.recoil = Math.max(0, model.recoil - dt * 5);
       const kick = (reduceMotion.matches ? 0.06 : 0.28) * model.recoil ** 2;
       turret.position.set(-Math.sin(turret.rotation.y) * kick, 0, -Math.cos(turret.rotation.y) * kick);
+      const load = model.gear.update(t, dt, wind.value, model.suspension.pitch, reduceMotion.matches);
+      model.exhaust -= dt;
+      if (!preview && !reduceMotion.matches && model.exhaust <= 0 && Math.hypot(t.vx, t.vz) > 0.3) {
+        model.exhaust = 0.39 - 0.32 * load;
+        puff(t.x - 1.64 * Math.sin(t.yaw), 0.87, t.z - 1.64 * Math.cos(t.yaw), true, i);
+        const exhaust = clouds[(cloudIndex - 1) % clouds.length];
+        exhaust.life = 0.22 + 0.48 * load;
+      }
       model.dust -= dt;
       model.smoke -= dt;
       if (t.hp > 0 && Math.hypot(t.vx, t.vz) > 2 && model.dust <= 0) {
         model.dust = reduceMotion.matches ? 0.45 : 0.085;
         const side = Math.random() > 0.5 ? 1 : -1;
-        if (!reduceMotion.matches && floor.material.roughness < 0.7)
+        const splash = wet && field !== 3 && puddle(t.x, t.z);
+        if (splash && !reduceMotion.matches) landscape.wave(t.x, t.z);
+        if (!reduceMotion.matches && wet)
           for (let k = 0; k < 3; k++) {
             const b = fragments[nextFragment++ % fragments.length];
-            b.scrap = true;
+            b.scrap = !splash;
+            b.water = splash;
+            b.settle = false;
             b.life = 0.23 + Math.random() * 0.14;
             b.p.set(t.x + side * Math.cos(t.yaw), base + 0.3, t.z - side * Math.sin(t.yaw));
             b.v.set(-t.vx * 0.4, 2 + Math.random() * 2, -t.vz * 0.4);
@@ -819,11 +923,18 @@ export function scene(
       label.style.top = (1 - v.y) * 50 + '%';
       label.style.setProperty('--hp', t.hp + '%');
     });
+    tracers.count = 0;
     shots.count = Math.min(64, state.shots.length);
     for (let i = 0; i < shots.count; i++) {
       const shot = state.shots[i];
+      if (shot.aim !== undefined && !reduceMotion.matches)
+        tracers.setMatrixAt(
+          tracers.count++,
+          stamp.makeRotationY(shot.aim).setPosition(shot.x, elevation(shot.x, shot.z) + 1.5, shot.z),
+        );
       shots.setMatrixAt(i, stamp.makeTranslation(shot.x, elevation(shot.x, shot.z) + 1.5, shot.z));
     }
+    if (tracers.count) tracers.instanceMatrix.needsUpdate = true;
     halos.count = shots.count;
     if (shots.count) {
       shots.instanceMatrix.needsUpdate = true;
@@ -844,6 +955,14 @@ export function scene(
       bit.v.y -= 9.81 * dt;
       const size = T.MathUtils.clamp(bit.life * 9, 0, 1);
       if (bit.p.y < elevation(bit.p.x, bit.p.z) + 0.08) {
+        if (bit.settle) {
+          wreckage.setMatrixAt(
+            wreckIndex++ % 160,
+            stamp.makeRotationY(bit.v.x).setPosition(bit.p.x, elevation(bit.p.x, bit.p.z) + 0.05, bit.p.z),
+          );
+          wreckage.count = Math.min(wreckage.count + 1, 160);
+          wreckage.instanceMatrix.needsUpdate = true;
+        }
         bit.life = 0;
         continue;
       }
@@ -851,10 +970,16 @@ export function scene(
         debris.setMatrixAt(debris.count++, stamp.makeRotationX(bit.life * 17).setPosition(bit.p));
         continue;
       }
-      embers.setMatrixAt(embers.count++, stamp.makeScale(size, size, size).setPosition(bit.p));
+      embers.setColorAt(
+        embers.count,
+        sparkColor.set(bit.water ? 0x8dd7ff : bit.life > 0.18 ? 0xfff9be : 0xff7322),
+      );
+      stamp.makeScale(size, size, bit.water ? size : size * 2.5);
+      stamp.premultiply(rotationStamp.makeRotationY(Math.atan2(bit.v.x, bit.v.z)));
+      embers.setMatrixAt(embers.count++, stamp.setPosition(bit.p));
     }
     if (debris.count) debris.instanceMatrix.needsUpdate = true;
-    if (embers.count) embers.instanceMatrix.needsUpdate = true;
+    if (embers.count) embers.instanceColor!.needsUpdate = embers.instanceMatrix.needsUpdate = true;
     for (const f of fx) {
       f.age += dt * (f.flash ? 7 : 2);
       f.m.visible = f.age < 1;
@@ -862,11 +987,12 @@ export function scene(
         f.m.scale.setScalar(f.size * (3.6 + f.age * 1.9));
         f.m.position.y += dt * 3;
         f.m.material.color.set(f.flash || f.age < 0.2 ? 0xffda64 : f.age < 0.5 ? 0xec6924 : 0x403931);
-        f.m.material.opacity = (1 - f.age) ** 1.6;
+        const secondary = f.size === 3 && f.age > 0.31 ? 0.43 * Math.exp(-(((f.age - 0.49) * 10) ** 2)) : 0;
+        f.m.material.opacity = Math.min(1, (1 - f.age) ** 1.6 + secondary);
       }
     }
     for (const f of clouds) {
-      if (online && f.owner !== undefined && !state.tanks[f.owner]) f.life = 0;
+      if (f.owner !== undefined && !poses[f.owner]?.hp) f.life = 0;
       f.life -= dt * (f.ambient ? 0.28 : f.smoke ? 0.78 : 1.65);
       f.sprite.visible = f.life > 0;
       if (!f.sprite.visible) continue;
@@ -904,6 +1030,11 @@ export function scene(
     }
     protect(!preview && !!own?.hp);
     mask(camera, canvas, !preview && own?.hp ? tanks[playerId].group.position : undefined);
+    distortion.update(
+      dt,
+      camera,
+      !reduceMotion.matches && quality.level > 0 && Math.min(canvas.width, canvas.height) >= 192,
+    );
     renderer.render(world, camera);
     flash.intensity *= Math.exp(-dt * 16);
   }
@@ -923,6 +1054,8 @@ export function scene(
     releaseForest();
     weather.dispose();
     materials.dispose();
+    distortion.dispose();
+    net.dispose();
     camo.dispose();
     paintMap.dispose();
     shadeMap.dispose();
@@ -941,7 +1074,10 @@ export function scene(
     },
     renderer,
     rotate: (angle: number) => (rotation += angle),
-    changeModel: tanks[playerId].choose,
+    changeModel(n: number, livery = 0) {
+      tanks[playerId].choose(n, livery);
+      protect = protectChassis(tanks[playerId].chassis);
+    },
     setWeather: weather.set,
     beforeStep,
     render,

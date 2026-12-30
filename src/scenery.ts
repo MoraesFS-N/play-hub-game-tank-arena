@@ -4,9 +4,21 @@ import fields from './fields.json';
 type Part = (shape: T.BufferGeometry, color: number, x: number, y: number, z: number, rx?: number) => void;
 const box = (w: number, h: number, d: number) => new T.BoxGeometry(w, h, d);
 function ruin(p: Part, x: number, z: number, w: number, d: number, h: number) {
-  p(box(w, 1, d), 0x514d49, x, 0.5, z);
+  // Low slab, exposed partition walls and missing window bays.
+  p(box(w, 0.34, d), 0x514d49, x, 0.17, z);
+  p(box(0.26, 1.55, d * 0.68), 0x87766a, x - w * 0.17, 1.08, z);
+  p(box(w * 0.5, 1.1, 0.23), 0x615551, x + w * 0.08, 0.88, z - d * 0.18);
+  for (const side of [-1, 1]) p(box(0.43, 0.68, d), 0x514d49, x + side * (w / 2 - 0.22), 0.67, z);
+  for (let j = 0; j < 4; j++)
+    p(box(w * 0.21, 0.16, 0.34), 0x897f71, x + w * 0.22, 0.43 + j * 0.15, z + d * 0.29 - j * 0.34);
   for (const side of [-1, 1]) {
     for (let i = 0; i < Math.floor(w); i++) {
+      const wallX = x - w / 2 + i + 0.5;
+      p(box(1, 0.69, 0.48), 0x514d49, wallX, 0.67, z + side * (d / 2 - 0.24));
+      if (i % 4 === 2) {
+        p(box(1, 0.19, 0.48), 0x796f64, wallX, 2.13, z + side * (d / 2 - 0.24));
+        continue;
+      }
       const rise = h * (0.5 + 0.5 * Math.sin(i * 3 + z + side) ** 2);
       p(
         box(1, rise, 0.48),
@@ -25,7 +37,7 @@ function ruin(p: Part, x: number, z: number, w: number, d: number, h: number) {
       new T.DodecahedronGeometry(0.48 + (j % 4) * 0.18),
       j % 3 ? 0x72645b : 0xb0997e,
       x + Math.sin(j * 47) * (w / 2 - 1.3),
-      1.02 + (j % 3) * 0.24,
+      0.44 + (j % 3) * 0.24,
       z + Math.cos(j * 5) * (d / 2 - 1.3),
     );
 }
