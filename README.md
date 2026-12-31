@@ -86,7 +86,7 @@ Na partida, fumaça e clarões perdem opacidade sobre o próprio tanque vivo. A 
 
 Na garagem, escolha Original, Mata, Deserto, Ártica, Urbana ou Basalto. O navegador guarda a pintura em `tank-camo`, separada do modelo em `tank-paint`. Durante a contagem online a seleção também fica disponível. É uma preferência visual local, sem transmissão aos demais jogadores. Os seis conjuntos de placas e acessórios preservam a geometria de colisão.
 
-O casco local usa prioridade de profundidade durante o jogo para permanecer visível sob copas e telhados. A câmera acompanha mais de perto os limites laterais em telas estreitas. A visibilidade dos oponentes continua seguindo a projeção do servidor e a linha de visão no treino. Para conferir, percorra a borda sul da Serraria com o tanque vivo, ative a fumaça e verifique o retorno após uma eliminação.
+O casco e o cenário usam o mesmo teste de profundidade. O cano encurta visualmente ao encostar em cobertura sólida. A câmera acompanha mais de perto os limites laterais em telas estreitas. No treino a câmera aérea mostra os veículos conforme a geometria do cenário, exceto quando ocultos por fumaça. No modo online a API decide quais adversários estão visíveis. Para conferir, percorra a borda sul da Serraria com o tanque vivo, ative a fumaça e verifique o retorno após uma eliminação.
 
 ### Acabamento dos blindados
 
@@ -109,6 +109,6 @@ Os sulcos e as marcas na estrada alteram as texturas de cor e relevo. A grama al
 
 ### Bordas da tela e visibilidade
 
-O marcador acompanha o centro da carcaça e fica dentro da janela enquanto o veículo cruza a borda. A prioridade de profundidade só se aplica a tanques projetados como visíveis. O treino e a API consideram as laterais do círculo de colisão até 24 unidades, mantendo o bloqueio pela fumaça e pela cobertura completa. A distância maior preserva a linha de visão central.
+O marcador acompanha o centro da carcaça e fica dentro da janela enquanto o veículo cruza a borda. O radar de treino e a API consideram as laterais do círculo de colisão até 24 unidades, mantendo o bloqueio pela fumaça e pela cobertura completa. A distância maior preserva a linha de visão central.
 
-Para validar, passe um adversário pelas quatro bordas em paisagem e retrato. Na Serraria, posicione o observador em (4.8, -9) e o alvo em (2.5, 9). Verifique a lateral exposta, a ocultação com fumaça em (4, 0) e o retorno após a dissipação. Em (-2, 9) o alvo fica oculto.
+Para validar, passe um adversário pelas quatro bordas em paisagem e retrato. Na Serraria, posicione o observador em (4.8, -9) e o alvo em (2.5, 9). Verifique a lateral exposta, a ocultação com fumaça em (4, 0) e o retorno após a dissipação. Em (-2, 9) o alvo sai do radar e da projeção online. No treino a câmera ainda pode mostrar a parte visível acima do obstáculo.

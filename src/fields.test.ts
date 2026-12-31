@@ -48,3 +48,22 @@ it('limits rut depth, keeps blast marks and resets on new terrain', () => {
   expect(elevation(0, 12)).toBeCloseTo(y);
   mesh.dispose();
 });
+
+import { smallProps, perimeter, houses, wrecks } from './layout';
+it.each([0, 1, 2, 3])('keeps scenery footprints separate on map %i', (field) => {
+  const props = smallProps(field);
+  expect(props.length).toBeGreaterThan(5);
+  for (const [index, a] of props.entries()) {
+    for (const b of props.slice(index + 1))
+      expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(a.r + b.r);
+  }
+  const outer = [
+    ...wrecks.map(([x, z]) => ({ x, z, w: 4.6, d: 2.4 })),
+    ...([0, 3].includes(field) ? houses.map(([x, z]) => ({ x, z, w: 9, d: 6.4 })) : perimeter(field)),
+  ];
+  for (const [index, a] of outer.entries()) {
+    expect(Math.max(Math.abs(a.x) - a.w / 2, Math.abs(a.z) - a.d / 2)).toBeGreaterThan(40.7);
+    for (const b of outer.slice(index + 1))
+      expect(Math.abs(a.x - b.x) > (a.w + b.w) / 2 || Math.abs(a.z - b.z) > (a.d + b.d) / 2).toBe(true);
+  }
+});

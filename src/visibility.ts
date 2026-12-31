@@ -41,21 +41,11 @@ export function particleMask(world: T.Scene) {
   };
 }
 
-// Apply only to projected vehicles. Keep the depth shift consistent across depth formats.
-export function protectChassis(chassis: T.Group, depthBits = 24) {
-  const materials = new Set<T.Material>();
+// Animated accessories can cross their original bounds. Leave scene depth testing intact.
+export function prepareChassis(chassis: T.Group) {
   chassis.traverse((object) => {
-    if (!(object instanceof T.Mesh)) return;
-    object.frustumCulled = false;
-    for (const mat of Array.isArray(object.material) ? object.material : [object.material])
-      materials.add(mat);
+    if (object instanceof T.Mesh) object.frustumCulled = false;
   });
-  return (active: boolean) => {
-    for (const mat of materials) {
-      mat.polygonOffset = active;
-      mat.polygonOffsetUnits = active ? -Math.pow(2, Math.min(depthBits, 24) - 9) : 0;
-    }
-  };
 }
 
 // Leave room for the hull and follow lag at the horizontal edges on narrow screens.

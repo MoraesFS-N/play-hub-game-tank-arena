@@ -1,3 +1,4 @@
+import { spawns } from './layout';
 import { fresh, blocked, stations, impact } from './combat';
 import { profile } from './grade';
 import fields from './fields.json';
@@ -48,22 +49,19 @@ export interface SimEvent {
 
 export const walls = fields[0];
 export const fieldNames = ['Serraria', 'Zona Zero', 'Fronteira', 'Inverno Vermelho'];
-const spawns = [
-  { x: -1, z: -32 },
-  { x: 26, z: -20 },
-  { x: 31, z: 11 },
-  { x: 3, z: 29 },
-  { x: -23, z: 21 },
-  { x: -28, z: -17 },
-];
-
 const radius = 1.4;
 const arenaLimit = 40;
 const maxStep = 1 / 60;
 const shotSpeed = 54;
 const botTurns = [0, 0.45, -0.45, 0.9, -0.9, 1.45, -1.45, 2, -2, Math.PI];
 
-function wallDistance(walls: (typeof fields)[number], x: number, z: number, dx: number, dz: number): number {
+export function wallDistance(
+  walls: (typeof fields)[number],
+  x: number,
+  z: number,
+  dx: number,
+  dz: number,
+): number {
   let closest = Infinity;
   for (const wall of walls) {
     const halfW = wall.w / 2;
@@ -102,6 +100,10 @@ export class Sim {
   private stationDelay = [0, 0, 0, 0];
   private smokeLife = 0;
   private locked = false;
+  // The training camera sees over cover. Radar and bot targeting retain line of sight.
+  inScene(t: Tank) {
+    return t.id === 0 || !blocked(this.tanks[0], t, this.combat.clouds);
+  }
   visible(t: Tank) {
     const player = this.tanks[0];
     if (t.id === 0) return true;

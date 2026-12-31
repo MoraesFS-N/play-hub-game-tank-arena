@@ -1,3 +1,5 @@
+import { houses, perimeter, wrecks } from './layout';
+export { wrecks } from './layout';
 import * as T from 'three';
 import { elevation } from './relief';
 import fields from './fields.json';
@@ -87,36 +89,30 @@ export function cover(p: Part, field: number, i: number) {
   }
   return false;
 }
-export const wrecks = [
-  [-12, -42],
-  [42, 9],
-  [-43, 18],
-  [10, 43],
-];
 export function border(p: Part, field: number) {
-  for (let i = 0; i < 40; i++) {
-    const along = (i % 10) * 10 - 45,
-      across = (i % 2 ? 46 : 49) * (i < 20 ? 1 : -1);
-    const x = i % 20 < 10 ? along : across,
-      z = i % 20 < 10 ? across : along;
+  for (const { i, x, z } of perimeter(field)) {
     const h = elevation(x, z);
     if (field === 1) {
       const levels = 2 + (i % 4);
-      p(box(8, levels * 2.5, 6), i % 2 ? 0x78695c : 0x676465, x, levels * 1.25, z);
+      if (i % 3 === 0) {
+        ruin((g, c, u, y, v, rx) => p(g, c, u, h + y, v, rx), x, z, 8, 6, levels * 2.5);
+        continue;
+      }
+      p(box(8, levels * 2.5, 6), i % 2 ? 0x78695c : 0x676465, x, h + levels * 1.25, z);
       for (let j = 0; j < levels; j++)
         for (let k = -2; k <= 2; k++) {
-          p(box(1, 1.35, 6.05), 0x242729, x + k * 1.45, j * 2.5 + 1.5, z);
-          p(box(8.05, 1.25, 0.64), 0x25272a, x, j * 2.5 + 1.5, z + k);
+          p(box(1, 1.35, 6.05), 0x242729, x + k * 1.45, h + j * 2.5 + 1.5, z);
+          p(box(8.05, 1.25, 0.64), 0x25272a, x, h + j * 2.5 + 1.5, z + k);
         }
-      ruin(p, x, z, 8, 6, levels * 2.5);
     } else if (field === 2) {
-      p(
-        new T.DodecahedronGeometry(4, 0).scale(1.35, 0.6 + (i % 3) * 0.35, 1),
-        i % 2 ? 0xb06138 : 0xbc8150,
-        x,
-        h,
-        z,
-      );
+      if (i % 4 !== 0)
+        p(
+          new T.DodecahedronGeometry(4, 0).scale(1.2, 0.6 + (i % 3) * 0.35, 1),
+          i % 2 ? 0xb06138 : 0xbc8150,
+          x,
+          h,
+          z,
+        );
       if (i % 4 === 0) {
         for (const sign of [-1, 1]) p(box(0.23, 6, 0.23), 0x594435, x + sign * 1.2, h + 3, z);
         p(box(3.3, 1.5, 3.3), 0x6a6248, x, h + 5.5, z);
@@ -172,13 +168,7 @@ export function border(p: Part, field: number) {
 
 export function hamlet(p: Part, field: number) {
   if (field !== 0 && field !== 3) return;
-  for (const [x, z] of [
-    [-17, -45],
-    [6, -46],
-    [45, -13],
-    [-45, 1],
-    [23, 45],
-  ]) {
+  for (const [x, z] of houses) {
     const y = elevation(x, z);
     p(box(8, 6, 5), 0xab9476, x, y + 1, z);
     for (const side of [-1, 1]) {

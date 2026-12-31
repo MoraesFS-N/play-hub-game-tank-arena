@@ -10,7 +10,7 @@ import {
   projected,
   attackerOf,
   particleMask,
-  protectChassis,
+  prepareChassis,
   horizontalLimit,
 } from './visibility';
 import { battlefield } from './battlefield';
@@ -32,13 +32,13 @@ import { tracks } from './tracks';
 import { fitHull, trackOffset } from './hull';
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { names, type SimEvent, type Tank } from './sim';
+import { wallDistance, names, type SimEvent, type Tank } from './sim';
 
 type SceneTank = Tank & { name?: string };
 export interface SceneState {
   combat?: Combat;
   remaining?: number;
-  visible?: (t: Tank) => boolean;
+  inScene?: (t: Tank) => boolean;
   tanks: (SceneTank | undefined)[];
   events: SimEvent[];
   shots: { x: number; z: number; aim?: number }[];
@@ -59,6 +59,7 @@ export function scene(
   pattern = 0,
 ) {
   const walls = fields[field];
+  const barrelClearance = walls.map((w) => ({ ...w, w: w.w + 0.42, d: w.d + 0.42 }));
   const canvas = renderer.domElement;
   const gl = renderer.getContext();
   const info = gl.getExtension('WEBGL_debug_renderer_info');
@@ -485,8 +486,7 @@ export function scene(
       recoil: 1,
     };
   });
-  const depthBits = gl.getParameter(gl.DEPTH_BITS) || 24;
-  const protect = tanks.map((model) => protectChassis(model.chassis, depthBits));
+  for (const model of tanks) prepareChassis(model.chassis);
   const center = new T.Vector3();
   const lamps = [-1, 1].map((side) => {
     const lamp = new T.SpotLight(0xffdc97, 0, 12, 0.41, 0.74, 1.5);
@@ -667,7 +667,7 @@ export function scene(
   let rotation = 0;
   let slot = 0;
   const visibleTanks = () =>
-    state.visible ? projected(state.tanks, playerId, (t) => state.visible!(t)) : state.tanks;
+    state.inScene ? projected(state.tanks, playerId, (t) => state.inScene!(t)) : state.tanks;
   function effects() {
     const seen = visibleTanks();
     trails.step(seen);
@@ -798,7 +798,7 @@ export function scene(
         yaw: lerpAngle(from.yaw, t.yaw, alpha),
         aim: lerpAngle(from.aim, t.aim, alpha),
       };
-      return online ? pose : { ...pose, ...fitHull(pose.x, pose.z, pose.yaw, walls) };
+      return { ...pose, ...fitHull(pose.x, pose.z, pose.yaw, walls) };
     });
     battle.update(dt, state.combat, wind.value, reduceMotion.matches);
     const own = poses[playerId];
@@ -921,6 +921,10 @@ export function scene(
       if (t.cooldown > model.lastCooldown + 0.2) model.recoil = 0;
       model.lastCooldown = t.cooldown;
       model.recoil = Math.min(1, model.recoil + dt);
+      const room = preview
+        ? Infinity
+        : wallDistance(barrelClearance, t.x, t.z, Math.sin(t.aim), Math.cos(t.aim));
+      model.barrel.scale.z = Math.min(1, room / 3.16);
       model.barrel.position.z = -recoilDistance(model.recoil) * (reduceMotion.matches ? 0.2 : 1);
       const load = model.gear.update(t, dt, wind.value, model.suspension.pitch, reduceMotion.matches);
       model.exhaust -= dt;
@@ -1078,7 +1082,7 @@ export function scene(
       }
       f.sprite.position.y += dt * (f.smoke ? 2.5 : 0.62);
     }
-    protect.forEach((apply, i) => apply(!preview && !!poses[i]?.hp));
+
     mask(camera, canvas, !preview && own?.hp ? tanks[playerId].group.position : undefined);
     distortion.update(
       dt,
@@ -1131,7 +1135,7 @@ export function scene(
     rotate: (angle: number) => (rotation += angle),
     changeModel(n: number, livery = 0) {
       tanks[playerId].choose(n, livery);
-      protect[playerId] = protectChassis(tanks[playerId].chassis, depthBits);
+      prepareChassis(tanks[playerId].chassis);
     },
     setWeather: weather.set,
     beforeStep,

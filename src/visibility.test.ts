@@ -1,25 +1,15 @@
 import { expect, it } from 'vitest';
 import * as T from 'three';
-import { edgeLabel, projected, horizontalLimit, protectChassis } from './visibility';
+import { edgeLabel, projected, horizontalLimit, prepareChassis } from './visibility';
 
-it('keeps even inactive player accessories above cover without revealing enemies', () => {
-  const chassis = new T.Group();
-  const turret = new T.Mesh(undefined, new T.MeshBasicMaterial());
-  const spare = new T.Mesh(undefined, new T.MeshBasicMaterial());
-  const enemy = new T.Mesh(undefined, new T.MeshBasicMaterial());
-  spare.visible = false;
-  turret.add(spare);
-  chassis.add(turret);
-  const protect = protectChassis(chassis);
-  protect(true);
-  expect(turret.material.polygonOffsetUnits).toBeLessThan(0);
-  expect(spare.material.polygonOffsetUnits).toBe(turret.material.polygonOffsetUnits);
-  expect(spare.visible).toBe(false);
-  expect(enemy.material.polygonOffset).toBe(false);
-  chassis.visible = false;
-  protect(false);
-  expect(chassis.visible).toBe(false);
-  expect(turret.material.polygonOffset).toBe(false);
+it('lets cover occlude the chassis without culling moving parts at the viewport edge', () => {
+  const group = new T.Group();
+  const mesh = new T.Mesh(undefined, new T.MeshBasicMaterial());
+  group.add(mesh);
+  prepareChassis(group);
+  expect(mesh.frustumCulled).toBe(false);
+  expect(mesh.material.polygonOffset).toBe(false);
+  expect(mesh.material.depthTest).toBe(true);
 });
 it('follows the local tank closer to the edge in portrait mode', () => {
   expect(horizontalLimit(16 / 9)).toBe(31);
@@ -68,10 +58,13 @@ it('shows an exposed flank at the sawmill corner but respects cover and smoke', 
   Object.assign(target, { x: 2.5, z: 9 });
   // The center ray hits the stockpile, but a round down x=3.6 clears the wall.
   expect(sim.visible(target)).toBe(true);
+  expect(sim.inScene(target)).toBe(true);
   sim.combat.clouds = [{ x: 4, z: 0 }];
   expect(sim.visible(target)).toBe(false);
+  expect(sim.inScene(target)).toBe(false);
   sim.combat.clouds = [];
   target.x = -2;
+  expect(sim.inScene(target)).toBe(true);
   expect(sim.visible(target)).toBe(false);
 });
 

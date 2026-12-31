@@ -1,3 +1,4 @@
+import { houses, wrecks } from './layout';
 import * as T from 'three';
 import { elevation } from './relief';
 
@@ -83,11 +84,20 @@ export function forest(world: T.Scene, wind: { value: number }, snow = false) {
   );
   const marker = new T.Object3D(),
     color = new T.Color();
-  for (let i = 0; i < count; i++) {
+  const planted: { x: number; z: number }[] = [];
+  for (let attempt = 0; attempt < count * 8 && planted.length < count; attempt++) {
+    const i = planted.length;
     const u = random() * 102 - 51,
       v = (42.2 + random() * 10) * (i % 2 ? 1 : -1);
     const x = i % 4 < 2 ? u : v,
       z = i % 4 < 2 ? v : u;
+    if (
+      houses.some(([a, b]) => Math.abs(x - a) < 6 && Math.abs(z - b) < 5) ||
+      wrecks.some(([a, b]) => Math.abs(x - a) < 3.8 && Math.abs(z - b) < 2.9) ||
+      planted.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 2.5 ** 2)
+    )
+      continue;
+    planted.push({ x, z });
     const h = 3.2 + random() * 5.4,
       y = elevation(x, z);
     marker.position.set(x, y + h * 0.32 - 0.25, z);
@@ -108,6 +118,8 @@ export function forest(world: T.Scene, wind: { value: number }, snow = false) {
       );
     }
   }
+  trunks.count = planted.length;
+  trees.count = planted.length * layers;
   trees.castShadow = trees.receiveShadow = true;
   trunks.material.onBeforeCompile = (shader) => {
     shader.uniforms.windTime = wind;

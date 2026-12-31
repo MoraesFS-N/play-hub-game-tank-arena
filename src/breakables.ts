@@ -1,16 +1,12 @@
 import * as T from 'three';
 import { elevation } from './relief';
-import fields from './fields.json';
+import { smallProps } from './layout';
 import type { Tank } from './sim';
 
 // Light scenery never blocks the authoritative shot or tank path.
 export function breakables(world: T.Scene, field: number) {
   const pieces: { base: T.Vector3; group: T.Group; tree: boolean; fall: number }[] = [];
-  for (let i = 0; i < 54; i++) {
-    const x = 35 * Math.sin(21.8 * i + 2),
-      z = 35 * Math.cos(14.3 * i);
-    if (fields[field].some((w) => Math.abs(x - w.x) < w.w / 2 + 2 && Math.abs(z - w.z) < w.d / 2 + 2))
-      continue;
+  for (const { i, x, z } of smallProps(field)) {
     const group = new T.Group();
     function add(geometry: T.BufferGeometry, color: number, px: number, py: number, pz = 0) {
       const m = new T.Mesh(geometry, new T.MeshStandardMaterial({ color }));
