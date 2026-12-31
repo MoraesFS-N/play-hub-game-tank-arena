@@ -8,8 +8,24 @@
   </head>
   <body>
     <aside>
-      <strong>TANK <em>ARENA</em></strong
-      ><b id="score"></b><button id="full">⛶ Tela cheia</button>
+      <strong id="field-label">Serraria</strong><b id="score"></b
+      ><button id="sound" aria-label="Som" aria-pressed="true" title="Som">
+        <svg
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linejoin="round"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M3 9h4l5-5v16l-5-5H3z" />
+          <path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14" />
+          <path class="muted" d="M16 9l6 6m0-6-6 6" />
+        </svg></button
+      ><button id="full">⛶ Tela cheia</button><button id="leave" hidden>Voltar à sala</button>
     </aside>
     <details id="board" hidden>
       <summary>Placar</summary>
@@ -25,18 +41,53 @@
         <tbody></tbody>
       </table>
     </details>
-    <section id="hud" hidden>
-      <div>Blindagem<b id="armor"></b></div>
-      <div>
-        Recarga<b id="timer"></b><progress max="1" value="1" aria-label="Recarga do canhão"></progress>
+    <section id="hud" hidden aria-label="Painel do blindado">
+      <div class="vehicle">
+        <svg viewBox="0 0 72 84" aria-hidden="true" fill="currentColor">
+          <defs>
+            <pattern id="links" width="12" height="6" patternUnits="userSpaceOnUse">
+              <path d="M0 0h12v4H0z" />
+            </pattern>
+          </defs>
+          <g class="tracks">
+            <rect x="5" y="15" width="12" height="64" rx="3" />
+            <rect x="55" y="15" width="12" height="64" rx="3" />
+          </g>
+          <path d="M19 12h34v67H19z" fill="#26362d" stroke="currentColor" stroke-width="2" />
+          <path class="engine" d="M23 61h26v3H23zm0 5h26v3H23zm0 5h26v3H23z" />
+          <g class="turret">
+            <path d="M34 1h4v29h-4zM31 20h10v11H31zM26 27h20l6 12-4 16H24l-4-16z" />
+            <circle cx="36" cy="42" r="8" fill="#233028" />
+            <circle cx="36" cy="42" r="5" />
+          </g>
+        </svg>
+        <span id="model"></span><b id="speed"></b>
       </div>
-      <div>Pontos<b id="points"></b></div>
+      <div class="integrity"><span>Blindagem</span><b id="armor"></b><i></i></div>
+      <div class="gun">
+        <span>Recarga</span><b id="timer"></b
+        ><progress max="1" value="1" aria-label="Recarga do canhão"></progress>
+      </div>
+      <div class="kills"><span>Abates</span><b id="points"></b><i></i></div>
     </section>
+    <div id="strike" role="status"></div>
+    <div id="damage"></div>
+    <div id="notice" role="status"></div>
+    <div id="sight" hidden></div>
     <output></output>
     <main>
       <small>SERRARIA / TREINO LOCAL</small>
       <h1>TANK <em>ARENA</em></h1>
       <p role="status">Preparando terreno…</p>
+      <div id="garage" hidden>
+        <button aria-label="Tanque anterior">‹</button><b></b><button aria-label="Próximo tanque">›</button>
+      </div>
+      <div id="fields" role="group" aria-label="Mapa do treino" hidden></div>
+      <div id="weather" role="group" aria-label="Clima do treino" hidden>
+        <button data-mode="clear" aria-pressed="true">Céu limpo</button>
+        <button data-mode="rain" aria-pressed="false">Chuva</button>
+        <button data-mode="fog" aria-pressed="false">Neblina</button>
+      </div>
       <button id="start" disabled>Iniciar treino</button>
     </main>
     <script type="module" src="./src/main.ts"></script>

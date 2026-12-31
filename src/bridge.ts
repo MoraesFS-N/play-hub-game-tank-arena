@@ -4,12 +4,12 @@ import {
   PROTOCOL_VERSION,
   type BridgeMessage,
 } from '@play-hub/game-sdk';
-type Context = Extract<BridgeMessage, { type: 'PLATFORM_INIT' }>['payload'];
+export type Context = Extract<BridgeMessage, { type: 'PLATFORM_INIT' }>['payload'];
 
 export function connect(start: (context: Context) => void) {
   const requestId = crypto.randomUUID();
   const host = window.parent;
-  const send = (type: 'GAME_READY' | 'GAME_INITIALIZED') =>
+  const send = (type: 'GAME_READY' | 'GAME_INITIALIZED' | 'GAME_EXIT_REQUESTED') =>
     sendBridgeMessage(host, location.origin, {
       protocolVersion: PROTOCOL_VERSION,
       type,
@@ -28,5 +28,5 @@ export function connect(start: (context: Context) => void) {
   }
   window.addEventListener('message', receive);
   send('GAME_READY');
-  return dispose;
+  return { dispose, leave: () => send('GAME_EXIT_REQUESTED') };
 }
