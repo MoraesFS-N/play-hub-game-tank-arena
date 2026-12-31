@@ -41,13 +41,36 @@
         <tbody></tbody>
       </table>
     </details>
-    <section id="hud" hidden>
-      <div>Blindagem<b id="armor"></b></div>
-      <div>
-        Recarga<b id="timer"></b><progress max="1" value="1" aria-label="Recarga do canhão"></progress>
+    <section id="hud" hidden aria-label="Painel do blindado">
+      <div class="vehicle">
+        <svg viewBox="0 0 72 84" aria-hidden="true" fill="currentColor">
+          <defs>
+            <pattern id="links" width="12" height="6" patternUnits="userSpaceOnUse">
+              <path d="M0 0h12v4H0z" />
+            </pattern>
+          </defs>
+          <g class="tracks">
+            <rect x="5" y="15" width="12" height="64" rx="3" />
+            <rect x="55" y="15" width="12" height="64" rx="3" />
+          </g>
+          <path d="M19 12h34v67H19z" fill="#26362d" stroke="currentColor" stroke-width="2" />
+          <path class="engine" d="M23 61h26v3H23zm0 5h26v3H23zm0 5h26v3H23z" />
+          <g class="turret">
+            <path d="M34 1h4v29h-4zM31 20h10v11H31zM26 27h20l6 12-4 16H24l-4-16z" />
+            <circle cx="36" cy="42" r="8" fill="#233028" />
+            <circle cx="36" cy="42" r="5" />
+          </g>
+        </svg>
+        <span id="model"></span><b id="speed"></b>
       </div>
-      <div>Abates<b id="points"></b></div>
+      <div class="integrity"><span>Blindagem</span><b id="armor"></b><i></i></div>
+      <div class="gun">
+        <span>Recarga</span><b id="timer"></b
+        ><progress max="1" value="1" aria-label="Recarga do canhão"></progress>
+      </div>
+      <div class="kills"><span>Abates</span><b id="points"></b><i></i></div>
     </section>
+    <div id="strike" role="status"></div>
     <div id="damage"></div>
     <div id="notice" role="status"></div>
     <div id="sight" hidden></div>

@@ -112,3 +112,7 @@ Os sulcos e as marcas na estrada alteram as texturas de cor e relevo. A grama al
 O marcador acompanha o centro da carcaça e fica dentro da janela enquanto o veículo cruza a borda. O radar de treino e a API consideram as laterais do círculo de colisão até 24 unidades, mantendo o bloqueio pela fumaça e pela cobertura completa. A distância maior preserva a linha de visão central.
 
 Para validar, passe um adversário pelas quatro bordas em paisagem e retrato. Na Serraria, posicione o observador em (4.8, -9) e o alvo em (2.5, 9). Verifique a lateral exposta, a ocultação com fumaça em (4, 0) e o retorno após a dissipação. Em (-2, 9) o alvo sai do radar e da projeção online. No treino a câmera ainda pode mostrar a parte visível acima do obstáculo.
+
+### Painel do blindado
+
+O painel mostra velocidade em km/h, blindagem, tempo de recarga e abates. A silhueta sinaliza falha na esteira, no motor ou na torre. Em telas estreitas, o modelo dá lugar à velocidade. A confirmação de tiro usa o aumento dos contadores de acertos e dano do jogador. O valor representa a perda efetiva de vida entre duas atualizações. O aviso de impacto recebido tem seu próprio temporizador. Mensagens repetidas e o primeiro estado ao reconectar não geram novos acertos.
